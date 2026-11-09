@@ -10,6 +10,11 @@ Rolling data additions (no version bump). The `main` branch and the online demo 
 reflect the latest content.
 
 ### Added
+- **Optional HTTP Basic Auth for the hosted instance.** Setting the `SITE_PASSWORD`
+  environment variable (and optionally `SITE_USER`, default `peptidewell`) closes the site to
+  anonymous visitors; every route including `/static` is gated, so figures and PDB files
+  cannot be fetched directly. With the variable unset the site stays open, so local
+  development is unchanged. Documented in the README under "Restricting Access".
 - **Two sequence layers for every target protein.** Binder design used the mature protein after
   signal-peptide removal, so `Target_Protein` now stores both:
   `Full_Length` / `Full_Sequence` (the uncleaved original protein) and

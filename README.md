@@ -138,9 +138,32 @@ integers and score/probability columns to floats automatically.
 ## Current Status
 
 - Species: all 32 imported
-- Target proteins + binders: completed for **24 species**, with **86 binders** in total
+- Target proteins + binders: completed for **25 species**, with **88 binders** in total
   (up to 5 binders per species)
-- Pending: 8 species have no target protein or binder yet
+- Pending: 7 species have no target protein or binder yet
+
+## Restricting Access
+
+The hosted instance can be closed to the public with HTTP Basic Auth without touching the
+code — set an environment variable on the host (on Render: **Environment → Add Environment
+Variable**). Leave it unset and the site stays open, which is what local development does.
+
+| Variable | Meaning |
+|---|---|
+| `SITE_PASSWORD` | the password; **setting this variable is what enables authentication** |
+| `SITE_USER` | optional username, defaults to `peptidewell` |
+
+```bash
+# run locally with the same protection enabled
+SITE_USER=peptidewell SITE_PASSWORD='your-password' python app.py
+```
+
+Every route is protected, `/static` included, so figures and PDB files cannot be fetched
+directly either. Credentials are compared in constant time, and deleting the variable
+reopens the site.
+
+Note that this only guards the **hosted instance**: the repository itself is public and ships
+the same database, so anyone can clone it and run the site locally.
 
 ## Toolchain
 

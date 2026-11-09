@@ -2,10 +2,11 @@
 Gut Microbiota Binder Design Database
 启动: python app.py  →  浏览器打开 http://127.0.0.1:5000
 """
+import hmac
 import sqlite3
 import os
 import re
-from flask import Flask, render_template, g, request
+from flask import Flask, Response, render_template, g, request
 
 app = Flask(__name__)
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "binder_db.db")
@@ -26,6 +27,31 @@ DB_VERSION = _read_version()
 @app.context_processor
 def inject_meta():
     return {'DB_VERSION': DB_VERSION, 'REPO_URL': REPO_URL}
+
+# ---------------------------------------------------------------------------
+# Optional HTTP Basic Auth.
+# The site stays open when SITE_PASSWORD is unset (local development), and is
+# closed to everyone but the given credentials when it is set (deployment).
+#   SITE_USER      username, default "peptidewell"
+#   SITE_PASSWORD  password; setting this variable is what turns auth on
+# Every route is protected, including /static, so figures and PDB files cannot
+# be pulled directly either.
+# ---------------------------------------------------------------------------
+SITE_USER = os.environ.get('SITE_USER', 'peptidewell')
+SITE_PASSWORD = os.environ.get('SITE_PASSWORD', '')
+
+@app.before_request
+def _require_auth():
+    if not SITE_PASSWORD:
+        return None
+    auth = request.authorization
+    if (auth is not None
+            and hmac.compare_digest(auth.username or '', SITE_USER)
+            and hmac.compare_digest(auth.password or '', SITE_PASSWORD)):
+        return None
+    return Response(
+        'Authentication required.\n', 401,
+        {'WWW-Authenticate': 'Basic realm="Gut Microbiota Peptide Database", charset="UTF-8"'})
 
 # Binder/MD 编号 -> Species_ID
 NUM2SID = {
