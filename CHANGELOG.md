@@ -4,6 +4,38 @@ All notable changes to the **Gut Microbiota Targeted Peptide Design Database** a
 This project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html) (`MAJOR.MINOR.PATCH`)
 and the [Keep a Changelog](https://keepachangelog.com/) format.
 
+## [2.1.0] — 2026-12-03
+
+Dataset expansion and a full UI refresh. Database: **32 strains / 38 targets / 210 binders
+(182 screened) / 161 MD series**.
+
+### Added
+- **Four new targets**: `BCR-T001` (WP_005602242.1) and `BCR-T002` (WP_005604099.1) for
+  *Butyrivibrio crossotus*, `RBR-T001` (WP_101028426.1) and `RBR-T002` (WP_278866486.1) for
+  *Ruminococcus bromii* — 20 peptides, all passing the energy screen, each with 8 MD figures.
+- **16 optimised binders** (`<n>_<id>_dldesign_<k>_af2pred`, k ≠ 0): second-round designs of
+  earlier candidates, with their own Rosetta energies and AF2 metrics. They are stored as
+  additional `Binder` rows (`P006`…`P009`) and marked in `Notes`.
+- **Six-compartment DeepLocPro 1.0 probabilities** (`Loc_*`), with the highest-probability
+  compartment promoted to `DeepLocPro_Location`.
+- **`Hotspots_Design`** — hotspot residues normalised to design-construct coordinates, validated
+  against the residue letters in the hotspot workbook.
+
+### Changed
+- **MD figures** of 38 peptides replaced with the corrected **100 ns** re-runs; the images are
+  re-compressed to the site standard after copying.
+- **MD lookup only matches the original design** (`dldesign_0_cycle1`), so optimised re-designs no
+  longer inherit the original peptide's trajectories.
+- UI: merged hero + rotating complex gallery on the home page, card views by default for species
+  and targets, localization and protein-type facets, binder bubble map, three-level MD navigation,
+  compressed dark-to-light gradient theme.
+
+### Fixed
+- Binder page returned HTTP 500 when a Rosetta field was missing (optimised binders only carry
+  `dG_separated`); numeric fields now degrade to `–`.
+- Target-pages showed the wrong 3D hotspot positions for targets whose design PDB keeps the
+  original residue numbering.
+
 ## [Unreleased]
 
 Rolling data additions (no version bump). The `main` branch and the online demo always

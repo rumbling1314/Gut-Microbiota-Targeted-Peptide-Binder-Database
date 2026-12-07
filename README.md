@@ -2,8 +2,8 @@
 
 ![Release](https://img.shields.io/badge/release-v2.1.0-27ae60)
 ![Species](https://img.shields.io/badge/species-32-2980b9)
-![Targets](https://img.shields.io/badge/target_proteins-18-2980b9)
-![Binders](https://img.shields.io/badge/binders-66-27ae60)
+![Targets](https://img.shields.io/badge/target_proteins-38-2980b9)
+![Binders](https://img.shields.io/badge/binders-210-27ae60)
 ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 ### A Bioinformatics Resource for Identifying Functional Bacteria in the Complex Gut Microbiota
@@ -11,8 +11,11 @@
 > **Live online demo:** <https://gut-peptide-design-db.onrender.com>
 > Browse the full database in your browser without installation (the free instance sleeps when idle;
 > the first request may take about 50 seconds to wake up).
+>
+> The hosted instance is currently **paused**. It can be resumed from the Render dashboard
+> (*gut-peptide-design-db → Resume*), no code change needed — see `render.yaml`.
 
-> **Current release: v2.1.0** (2026-10-14). For the full version history see
+> **Current release: v2.1.0** (2026-12-03). For the full version history see
 > [CHANGELOG.md](CHANGELOG.md) and the [GitHub Releases](https://github.com/rumbling1314/Gut-Microbiota-Targeted-Peptide-Binder-Database/releases).
 
 A Python Flask + SQLite web resource for the design of targeting peptides (binders) against
@@ -21,10 +24,16 @@ surface proteins of gut bacteria. The data model is organized in three layers:
 **Species → Target_Protein → Binder**
 
 - **Species** — 32 gut bacterial strains
-- **Target_Protein** — selected surface target proteins (one per strain), with localization
-  predictions from DeepLocPro, SignalP, DeepTMHMM and Pfam
-- **Binder** — targeting peptides designed with RFdiffusion + ProteinMPNN, with AlphaFold2
-  predicted structures, Rosetta interface energies and molecular-dynamics (GROMACS) validation
+- **Target_Protein** — 38 surface target proteins. A strain can carry more than one target:
+  `Protein_ID` is `<Species_ID>-T00N` (e.g. `BOV-T003`). Each carries localization predictions
+  from DeepLocPro 1.0 (six-compartment probabilities), SignalP 6.0, DeepTMHMM and Pfam, plus the
+  RFdiffusion hotspot residues, and two sequence layers (full-length vs the design construct)
+  with matching FASTA and PDB files
+- **Binder** — 210 targeting peptides designed with RFdiffusion + ProteinMPNN, with AlphaFold2
+  predicted structures (pLDDT / PAE), Rosetta interface energies and GROMACS molecular-dynamics
+  validation. 182 pass the `dG_separated < 0` screen and 161 carry MD figures. The set includes
+  optimised re-designs of earlier candidates (`*_dldesign_<k>_af2pred`), which carry their own
+  Rosetta scores but no MD yet
 
 ## Quick Start
 
@@ -82,25 +91,33 @@ python app.py            # 3. start the web server
 
 | Route | Page | Description |
 |---|---|---|
-| `/` | Home | counts of species / proteins / binders and top binders |
-| `/species` | Species list | all 32 species, keyword search via `?q=` |
+| `/` | Home | merged hero + rotating complex gallery, headline counts, top binders |
+| `/species` | Species list | card view by default (`?view=table` for the table), `?q=` search |
 | `/species/<Species_ID>` | Species detail | target proteins and binders of one species |
-| `/proteins` | Target protein list | searchable |
-| `/proteins/<Protein_ID>` | Target protein detail | protein sequence, target 3D structure (PDB download) and related binders |
-| `/binders` | Binder list | sorted by Raw_Score, searchable |
-| `/binders/<Binder_ID>` | Binder detail | sequence, scores, interactive 3D structure, PDB download |
+| `/proteins` | Target protein list | card view by default; filter by `?loc=` (localization) and
+`?type=` (Secreted / Lipoprotein / Transmembrane / Beta-barrel / Other), `?view=table` |
+| `/proteins/<Protein_ID>` | Target protein detail | compartment probabilities, sequence layers, 3D target
+with the design hotspots highlighted, FASTA/PDB downloads, related binders |
+| `/binders` | Binder library | table or bubble map (`?view=bubble`, grouped by `?group=species|target`),
+status filter via `?status=pass|fail`, search via `?q=` |
+| `/binders/<Binder_ID>` | Binder detail | sequence, scores, interactive 3D complex, quick jump to the
+other binders of the same target |
 | `/md` | MD analysis list | species with molecular-dynamics plots |
-| `/md/<Species_ID>` | MD analysis detail | 8 GROMACS plots (RMSD, RMSF, Rg, H-bonds, min distance, temperature, pressure, potential) |
+| `/md/<Species_ID>` | MD analysis | every binder of that strain with its MD availability |
+| `/md/<Species_ID>/<Binder_ID>` | MD figures | 8 GROMACS plots (RMSD, RMSF, Rg, H-bonds, min distance,
+temperature, pressure, potential) |
 
 ## Database Schema
 
 | Table | Purpose | Key fields |
 |---|---|---|
 | Species | 32 strains | Species_ID (PK), Scientific_Name, Chinese_Name, Taxonomy_ID, Genome_Accession, Proteome_Source, Notes |
-| Target_Protein | surface target proteins | Protein_ID (PK), Species_ID (FK), ID_Accession, Full_Length, Full_Sequence, AA_Length, Design_Region, Protein_Sequence, Localization_Evidence, DeepLocPro_Location, DeepLocPro_ExtProb, SignalP_Category, SignalP_SPLen, DeepTMHMM_Type, Pfam_Family, Notes |
-| Binder | designed targeting peptides | Binder_ID (PK), Species_ID (FK), Binder_Sequence, Length, Raw_Score, dG_sep_norm, dSASA_int, complex_norm, total_score, packstat, hbonds_int, pLDDT_total, pLDDT_binder, PAE_interaction, binder_RMSD, target_RMSD, Sequence_File, Structure_File, Notes |
+| Target_Protein | 38 surface target proteins | Protein_ID (PK), Species_ID (FK), ID_Accession, Full_Length, Full_Sequence, AA_Length, Design_Region, Protein_Sequence, Full_Fasta, Design_Fasta, Design_PDB, Localization_Evidence, DeepLocPro_Location, DeepLocPro_ExtProb, Loc_CellWall / Loc_Extracellular / Loc_Cytoplasmic / Loc_CytMem / Loc_OuterMem / Loc_Periplasmic, SignalP_Category, SignalP_SPLen, DeepTMHMM_Type, Pfam_Family, Specificity, Hotspots_Design, Notes |
+| Binder | 210 designed peptides | Binder_ID (PK), Protein_ID (FK), Species_ID (FK), Binder_Sequence, Length, Raw_Score, dG_sep_norm, dSASA_int, complex_norm, total_score, packstat, hbonds_int, pLDDT_total, pLDDT_binder, PAE_interaction, binder_RMSD, target_RMSD, Sequence_File, Structure_File, Qualified, Notes |
 
-- `Target_Protein.Species_ID` and `Binder.Species_ID` both reference `Species.Species_ID`.
+- `Target_Protein.Species_ID` and `Binder.Species_ID` both reference `Species.Species_ID`;
+  `Binder.Protein_ID` references `Target_Protein.Protein_ID`, so binders hang off a specific target.
+  `Binder.Qualified` is `1` when `Raw_Score < 0` (passed the binding-energy screen), `0` otherwise.
 - **Localization fields (target proteins):**
   - `ID_Accession` — protein accession (upper case).
   - **Two sequence layers per target.** Binder design was run on the mature protein after
@@ -112,7 +129,13 @@ python app.py            # 3. start the web server
     When no cleavage was applied `Design_Region` is `1-<Full_Length>` and both sequences are
     identical. The target structures under `static/target_pdb_files/` follow the same split:
     the ATOM records are the design construct, the SEQRES header the full-length chain.
-  - `DeepLocPro_Location` / `DeepLocPro_ExtProb` — DeepLocPro 1.0 localization and extracellular probability.
+  - `DeepLocPro_Location` / `DeepLocPro_ExtProb` — the **highest-probability** compartment and the
+    extracellular probability; the six per-compartment probabilities are stored separately in
+    `Loc_*` so the ranking can be shown on the target page.
+  - `Hotspots_Design` — the RFdiffusion hotspot residues, normalised to **design-construct**
+    coordinates; `Notes` keeps the raw source string (some targets list them in the design PDB's
+    original numbering).
+  - `Specificity` — species-specificity summary (kept in the database, not shown on the site).
   - `SignalP_Category` / `SignalP_SPLen` — SignalP 6.0 signal-peptide class (SPI / SPII lipoprotein / OTHER) and length.
   - `DeepTMHMM_Type` — DeepTMHMM topology (SP no TM / TM / SP+TM).
   - `Pfam_Family` — Pfam protein families / domains.
@@ -137,10 +160,19 @@ integers and score/probability columns to floats automatically.
 
 ## Current Status
 
-- Species: all 32 imported
-- Target proteins + binders: completed for **25 species**, with **88 binders** in total
-  (up to 5 binders per species)
-- Pending: 7 species have no target protein or binder yet
+| | |
+|---|---|
+| Species | 32 (all with at least one target) |
+| Target proteins | 38 (3 strains carry several: ANB, BOV, BTH, BCR, RBR) |
+| Binders | 210 — 182 pass `dG_separated < 0` |
+| With MD figures | 161 |
+| Target structures | 38 PDB + 76 FASTA |
+| Complex structures | 210 PDB |
+| MD figures | 1288 PNG (161 × 8) |
+
+MD was run on the successfully screened binders only; optimised re-designs and binders that
+failed the energy screen have no trajectories yet. Some peptides were re-simulated at 100 ns
+and their figures were replaced (the 50 ns runs of those are kept upstream, not in this repo).
 
 ## Restricting Access
 
