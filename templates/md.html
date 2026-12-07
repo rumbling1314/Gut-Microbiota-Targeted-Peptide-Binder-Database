@@ -1,31 +1,89 @@
 {% extends "base.html" %}
-{% block title %}MD Analysis{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb"><a href="/">Home</a><span class="sep">/</span><span>MD Analysis</span></div>{% endblock %}
+{% block title %}MD Analysis · Gut Microbiota Peptide Design DB{% endblock %}
 {% block content %}
-<h1>MD Analysis</h1>
+<div class="page-head">
+    <div>
+        <h1>Molecular Dynamics Analysis</h1>
+        <div class="sub">GROMACS trajectory validation across {{ totals.species }} bacterial strains ({{ totals.plots }} analysis plots)</div>
+    </div>
+</div>
+
+<div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));">
+    <div class="stat-card c1">
+        <div class="stat-number">{{ totals.species }}</div>
+        <div class="stat-label">Species with MD</div>
+        <div class="stat-sub">Trajectory folders archived</div>
+    </div>
+    <div class="stat-card c5">
+        <div class="stat-number">{{ totals.designs }}</div>
+        <div class="stat-label">MD-Validated Binders</div>
+        <div class="stat-sub">Out of {{ totals.binders }} in these species</div>
+    </div>
+    <div class="stat-card c4">
+        <div class="stat-number">{{ totals.plots }}</div>
+        <div class="stat-label">Trajectory Figures</div>
+        <div class="stat-sub">8 metrics per complex</div>
+    </div>
+</div>
 
 <div class="card">
-    <p style="color:#666; font-size:.92rem; margin-bottom:1rem;">
-        Molecular dynamics (GROMACS) trajectory analysis results for {{ items|length }} species.
-        Each binder includes 8 types of analysis plots: RMSD, RMSF, Rg, hydrogen bonds, minimum distance, temperature, pressure and potential. Click a species to view details.
-    </p>
+    <div class="card-head">
+        <div>
+            <h2>Species Trajectory Directory</h2>
+            <div class="sub">8 plots per binder: RMSD, RMSF, Rg, H-bonds, Minimum Distance, Temperature, Pressure, Potential Energy</div>
+        </div>
+        <input type="text" id="md-filter" placeholder="Filter species…" style="padding:.44rem .8rem;border:1px solid var(--line);border-radius:9px;font-size:.84rem;min-width:210px;">
+    </div>
     {% if items %}
-    <table>
-        <thead><tr><th>Species</th><th>Binders</th><th>Plots</th><th>Action</th></tr></thead>
-        <tbody>
-            {% for it in items %}
-            <tr>
-                <td>
-                    {% if it.sp %}<em>{{ it.sp.Scientific_Name }}</em><br><small>{{ it.sp.Chinese_Name }} ({{ it.sid }})</small>{% else %}{{ it.sid }}{% endif %}
-                </td>
-                <td>{{ it.designs }}</td>
-                <td>{{ it.count }}</td>
-                <td><a href="/md/{{ it.sid }}"><strong>View plots &rarr;</strong></a></td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="table-wrap">
+        <table class="sortable" id="md-table">
+            <thead><tr>
+                <th>ID</th><th>Species</th><th class="num">Total Binders</th>
+                <th class="num">With MD</th><th>MD Coverage</th><th class="num">Plots</th><th class="nosort">Action</th>
+            </tr></thead>
+            <tbody>
+                {% for it in items %}
+                {% set pct = (100.0 * it.designs / it.binders)|round(0)|int if it.binders else 0 %}
+                <tr>
+                    <td><a href="/species/{{ it.sid }}" class="mono"><strong>{{ it.sid }}</strong></a></td>
+                    <td>
+                        {% if it.sp %}
+                        <a href="/md/{{ it.sid }}"><em>{{ it.sp.Scientific_Name }}</em></a><br>
+                        <span class="sub">{{ it.sp.Chinese_Name }}</span>
+                        {% else %}{{ it.sid }}{% endif %}
+                    </td>
+                    <td class="num">{{ it.binders }}</td>
+                    <td class="num"><b>{{ it.designs }}</b></td>
+                    <td style="min-width:140px;">
+                        <div style="display:flex;align-items:center;gap:.5rem;">
+                            <div class="gauge-track" style="flex:1;"><div class="gauge-fill" style="width:{{ [pct,100]|min }}%;background:linear-gradient(90deg,#0d9488,#2563eb);"></div></div>
+                            <span class="mono small muted">{{ pct }}%</span>
+                        </div>
+                    </td>
+                    <td class="num"><span class="badge badge-teal">{{ it.count }}</span></td>
+                    <td><a href="/md/{{ it.sid }}" class="btn ghost sm">Choose binder &rarr;</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
     {% else %}
-    <div class="empty-state"><p>No MD analysis data.</p></div>
+    <div class="empty-state">No MD analysis data available.</div>
     {% endif %}
 </div>
+
+<script>
+(function(){
+    var inp = document.getElementById('md-filter');
+    var tbl = document.getElementById('md-table');
+    if (!inp || !tbl) return;
+    inp.addEventListener('input', function(){
+        var q = inp.value.trim().toLowerCase();
+        Array.prototype.forEach.call(tbl.tBodies[0].rows, function(r){
+            r.style.display = r.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+        });
+    });
+})();
+</script>
 {% endblock %}

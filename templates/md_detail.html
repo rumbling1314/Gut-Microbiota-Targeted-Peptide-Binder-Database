@@ -1,65 +1,133 @@
 {% extends "base.html" %}
-{% block title %}MD Analysis - {{ sp.Scientific_Name }}{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+    <a href="/">Home</a><span class="sep">/</span>
+    <a href="/md">MD Analysis</a><span class="sep">/</span>
+    <a href="/md/{{ sp.Species_ID }}">{{ sp.Species_ID }}</a><span class="sep">/</span>
+    <span>{{ b.Binder_ID }}</span>
+</div>
+{% endblock %}
+{% block title %}MD · {{ b.Binder_ID }}{% endblock %}
 {% block content %}
-<h1>MD Analysis · {{ sp.Scientific_Name }} ({{ sp.Species_ID }})</h1>
-
-<div class="card">
-    <p style="color:#666; font-size:.92rem; margin-bottom:.6rem;">
-        Scientific name: <span style="font-style:italic;">{{ sp.Scientific_Name }}</span>
-        <small>({{ sp.Chinese_Name }})</small>
-    </p>
-    <p style="margin:0; font-size:.9rem;">
-        <strong>Jump to binder:</strong>
-        {% for d in designs %}
-        <a href="#design-{{ loop.index }}" style="margin-right:.8rem;">{{ d.binder_id }}</a>
-        {% endfor %}
-    </p>
+<div class="page-head">
+    <div>
+        <h1>MD Trajectory · <a href="/binders/{{ b.Binder_ID }}" class="mono" style="color:var(--teal-d);">{{ b.Binder_ID }}</a></h1>
+        <div class="sub">
+            <em>{{ sp.Scientific_Name }}</em> ({{ sp.Chinese_Name }})
+            {% if b.Protein_ID %} · Target <a href="/proteins/{{ b.Protein_ID }}" class="mono">{{ b.Protein_ID }}</a>{% endif %}
+            {% if b.ID_Accession %} <span class="mono">({{ b.ID_Accession }})</span>{% endif %}
+        </div>
+    </div>
+    <div style="display:flex;gap:.45rem;flex-wrap:wrap;">
+        <a href="/binders/{{ b.Binder_ID }}" class="btn ghost sm">Binder Detail</a>
+        <a href="/md/{{ sp.Species_ID }}" class="btn ghost sm">&larr; {{ sp.Species_ID }} MD</a>
+    </div>
 </div>
 
-{% for d in designs %}
-<div class="card" id="design-{{ loop.index }}">
-    <h2 style="margin-bottom:.3rem;">
-        <a href="/binders/{{ d.binder_id }}" style="color:#16a085;">{{ d.binder_id }}</a>
-    </h2>
-    <p style="color:#888; font-size:.82rem; margin-bottom:1rem; word-break:break-all;">
-        PDB: {{ d.sfile }} &nbsp;|&nbsp; design {{ d.design }} (set {{ d.num }})
+<div class="card tight">
+    <div class="chips">
+        {% if b.Design_Region %}<span class="chip">Construct <b>{{ b.Design_Region }}</b></span>{% endif %}
+        <span class="chip">dG<sub>separated</sub> <b>{% if b.Raw_Score is not none %}{{ "%.2f"|format(b.Raw_Score) }} REU{% else %}–{% endif %}</b></span>
+        {% if b.PAE_interaction is not none %}<span class="chip">PAE <b>{{ "%.2f"|format(b.PAE_interaction) }}</b></span>{% endif %}
+        <span class="chip">Status {% if b.Qualified %}<b style="color:var(--ok);">pass</b>{% else %}<b style="color:var(--warn);">not screened</b>{% endif %}</span>
+        {% if b.Structure_File %}<span class="chip mono" style="font-size:.73rem;">{{ b.Structure_File }}</span>{% endif %}
+    </div>
+</div>
+
+{% if missing %}
+<div class="card tight" style="border-left:4px solid var(--amber);background:#fffbeb;">
+    <p style="margin:0;color:var(--warn);font-size:.88rem;font-weight:500;">
+        {{ missing }} of the eight GROMACS analysis figures is missing for this binder.
     </p>
-    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(380px, 1fr)); gap:1rem;">
-        {% for key, title, desc, url in d.plots %}
+</div>
+{% endif %}
+
+<div class="card">
+    <div class="card-head">
         <div>
-            <h3 style="font-size:.98rem; margin-bottom:.2rem;">{{ title }}</h3>
-            <p style="color:#999; font-size:.78rem; margin-bottom:.4rem;">{{ desc }}</p>
+            <h2>GROMACS Trajectory Analysis Plots</h2>
+            <div class="sub">Click any figure to enlarge and cycle through all plots</div>
+        </div>
+        <div class="seg" id="md-cat-tabs">
+            <a href="#" class="on" onclick="filterMdPlots('all', this);return false;">All ({{ plots|length }})</a>
+            <a href="#" onclick="filterMdPlots('stab', this);return false;">Stability (RMSD / RMSF / Rg)</a>
+            <a href="#" onclick="filterMdPlots('inter', this);return false;">Interactions (H-bond / Dist)</a>
+            <a href="#" onclick="filterMdPlots('thermo', this);return false;">Thermodynamics</a>
+        </div>
+    </div>
+
+    {% set cats = {'rmsd':'stab','rmsf':'stab','rg':'stab','hbond':'inter','mindist':'inter','temperature':'thermo','pressure':'thermo','potential':'thermo'} %}
+    <div class="plot-grid" id="md-plot-grid">
+        {% for key, title, desc, url in plots %}
+        <div class="plot-card" data-cat="{{ cats.get(key, 'all') }}">
+            <div style="display:flex;align-items:baseline;justify-content:space-between;gap:.5rem;margin-bottom:.25rem;">
+                <h3 style="font-size:.94rem;">{{ title }}</h3>
+                <span class="mono small muted">{{ key }}.png</span>
+            </div>
+            <p class="sub" style="font-size:.78rem;margin-bottom:.55rem;">{{ desc }}</p>
             {% if url %}
-            <img src="{{ url }}" alt="{{ title }}"
-                 loading="lazy"
-                 onclick="openLightbox(this.src, this.alt)"
-                 style="width:100%; border:1px solid #eee; border-radius:6px; cursor:zoom-in; display:block;">
+            <img src="{{ url }}" alt="{{ title }}" data-desc="{{ desc }}"
+                 loading="lazy" onclick="openLightboxByUrl('{{ url }}')">
             {% else %}
-            <div style="padding:1.5rem; text-align:center; color:#e67e22; font-size:.84rem; border:1px dashed #ddd; border-radius:6px;">Plot not available</div>
+            <div style="padding:2rem;text-align:center;color:var(--warn);font-size:.84rem;border:1px dashed var(--line);border-radius:8px;background:#fff;">Plot not available</div>
             {% endif %}
         </div>
         {% endfor %}
     </div>
 </div>
-{% endfor %}
 
-<!-- Image zoom Lightbox -->
-<div id="lightbox" onclick="closeLightbox()"
-     style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.8); z-index:10000; align-items:center; justify-content:center; padding:2rem; cursor:zoom-out;">
-    <img id="lightbox-img" src="" alt="" style="max-width:100%; max-height:100%; border-radius:6px; box-shadow:0 10px 40px rgba(0,0,0,.5);">
+<!-- Enhanced Lightbox -->
+<div id="lightbox" onclick="if(event.target===this) closeLightbox()"
+     style="display:none; position:fixed; inset:0; background:rgba(9,17,34,.88); backdrop-filter:blur(6px); z-index:10000; align-items:center; justify-content:center; flex-direction:column; padding:1.5rem;">
+    <div style="position:relative;max-width:1040px;width:100%;display:flex;align-items:center;justify-content:center;">
+        <button type="button" class="car-btn prev" onclick="stepLightbox(-1)" style="left:-14px;" aria-label="Previous plot">&lsaquo;</button>
+        <img id="lightbox-img" src="" alt="" style="max-width:100%;max-height:80vh;border-radius:10px;box-shadow:0 20px 50px rgba(0,0,0,.55);background:#fff;">
+        <button type="button" class="car-btn next" onclick="stepLightbox(1)" style="right:-14px;" aria-label="Next plot">&rsaquo;</button>
+    </div>
+    <div style="color:#f8fafc;text-align:center;margin-top:.85rem;">
+        <div id="lightbox-title" style="font-weight:700;font-size:.98rem;"></div>
+        <div id="lightbox-desc" style="color:#94a3b8;font-size:.82rem;margin-top:.15rem;"></div>
+        <div style="margin-top:.55rem;"><button type="button" class="stage-btn" onclick="closeLightbox()">Close (Esc)</button></div>
+    </div>
 </div>
-<script>
-function openLightbox(src, alt){
-    document.getElementById('lightbox-img').src = src;
-    document.getElementById('lightbox-img').alt = alt;
-    document.getElementById('lightbox').style.display = 'flex';
-}
-function closeLightbox(){
-    document.getElementById('lightbox').style.display = 'none';
-    document.getElementById('lightbox-img').src = '';
-}
-document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeLightbox(); });
-</script>
 
-<p style="margin-top:1.5rem;"><a href="/md">&larr; Back to MD Analysis</a></p>
+<script>
+(function(){
+    window.filterMdPlots = function(cat, el){
+        document.querySelectorAll('#md-cat-tabs a').forEach(function(a){ a.classList.remove('on'); });
+        el.classList.add('on');
+        document.querySelectorAll('#md-plot-grid .plot-card').forEach(function(card){
+            card.style.display = (cat === 'all' || card.getAttribute('data-cat') === cat) ? '' : 'none';
+        });
+    };
+
+    var imgs = Array.prototype.slice.call(document.querySelectorAll('#md-plot-grid img'));
+    var curIdx = 0;
+    function showLb(idx){
+        if (!imgs.length) return;
+        curIdx = (idx + imgs.length) % imgs.length;
+        var im = imgs[curIdx];
+        document.getElementById('lightbox-img').src = im.src;
+        document.getElementById('lightbox-img').alt = im.alt;
+        document.getElementById('lightbox-title').textContent = im.alt + ' (' + (curIdx+1) + ' / ' + imgs.length + ')';
+        document.getElementById('lightbox-desc').textContent = im.getAttribute('data-desc') || '';
+        document.getElementById('lightbox').style.display = 'flex';
+    }
+    window.openLightboxByUrl = function(url){
+        var idx = imgs.findIndex(function(im){ return im.getAttribute('src') === url; });
+        showLb(idx >= 0 ? idx : 0);
+    };
+    window.stepLightbox = function(d){ showLb(curIdx + d); };
+    window.closeLightbox = function(){
+        document.getElementById('lightbox').style.display = 'none';
+        document.getElementById('lightbox-img').src = '';
+    };
+    document.addEventListener('keydown', function(e){
+        if (document.getElementById('lightbox').style.display !== 'flex') return;
+        if (e.key === 'Escape') closeLightbox();
+        if (e.key === 'ArrowLeft') stepLightbox(-1);
+        if (e.key === 'ArrowRight') stepLightbox(1);
+    });
+})();
+</script>
 {% endblock %}

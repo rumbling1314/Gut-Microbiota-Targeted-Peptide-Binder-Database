@@ -1,75 +1,170 @@
 {% extends "base.html" %}
-{% block title %}Target Proteins List{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb"><a href="/">Home</a><span class="sep">/</span><span>Target Proteins</span></div>{% endblock %}
+{% block title %}Target Proteins · Gut Microbiota Peptide Design DB{% endblock %}
 {% block content %}
-<h1>Target Proteins</h1>
-<div class="search-box">
-    <form method="GET" action="/proteins" style="display:flex; gap:.5rem; width:100%;">
-        <input type="text" name="q" value="{{ q }}" placeholder="Search by protein ID / accession / species...">
-        <button type="submit">Search</button>
+<div class="page-head">
+    <div>
+        <h1>Target Proteins <span class="sub" style="font-weight:500;">{{ proteins|length }} of {{ total }} shown</span></h1>
+    </div>
+    <div class="seg">
+        <a href="/proteins?view=card&loc={{ loc_sel|urlencode }}&type={{ type_sel }}&spec={{ spec_sel|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+           class="{{ 'on' if view == 'card' }}">Cards</a>
+        <a href="/proteins?view=table&loc={{ loc_sel|urlencode }}&type={{ type_sel }}&spec={{ spec_sel|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+           class="{{ 'on' if view != 'card' }}">Table</a>
+    </div>
+</div>
+
+<div class="filter-panel">
+    <form method="GET" action="/proteins" class="toolbar" style="margin-bottom:0;">
+        <input type="hidden" name="view" value="{{ view }}">
+        <input type="hidden" name="loc" value="{{ loc_sel }}">
+        <input type="hidden" name="type" value="{{ type_sel }}">
+        <input type="hidden" name="spec" value="{{ spec_sel }}">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search by protein ID, accession, or species…">
+        <button class="btn" type="submit">Search</button>
+        {% if q or loc_sel != 'all' or type_sel != 'all' or spec_sel != 'all' %}
+        <a class="btn ghost" href="/proteins?view={{ view }}">Reset All</a>
+        {% endif %}
     </form>
-</div>
-<div class="card">
-    <table>
-        <thead><tr>
-            <th>Protein ID</th>
-            <th>Accession (ID)</th>
-            <th>Species</th>
-            <th>Full / Design<br><small>(aa)</small></th>
-            <th>DeepLocPro<br><small>(Ext. probability)</small></th>
-            <th>SignalP<br><small>(SP length)</small></th>
-            <th>DeepTMHMM</th>
-            <th>Pfam Family</th>
-        </tr></thead>
-        <tbody>
-            {% for p in proteins %}
-            <tr>
-                <td><a href="/proteins/{{ p.Protein_ID }}"><strong>{{ p.Protein_ID }}</strong></a></td>
-                <td style="font-family:monospace;font-size:.82rem;">{{ p.ID_Accession }}</td>
-                <td><a href="/species/{{ p.Species_ID }}"><em>{{ p.Scientific_Name }}</em><br><small>{{ p.Chinese_Name }}</small></a></td>
-                <td><strong>{{ p.Full_Length }}</strong> / {{ p.AA_Length }}</td>
-                <td>
-                    {% if p.DeepLocPro_Location == 'Extracellular' %}
-                    <span class="badge badge-green">Extracellular</span>
-                    {% elif p.DeepLocPro_Location %}
-                    <span class="badge badge-blue">{{ p.DeepLocPro_Location }}</span>
-                    {% else %}
-                    <span class="badge">N/A</span>
-                    {% endif %}
-                    {% if p.DeepLocPro_ExtProb is not none %}
-                    <small style="color:#888;">{{ '%.3f'|format(p.DeepLocPro_ExtProb) }}</small>
-                    {% else %}
-                    <small style="color:#888;">N/A</small>
-                    {% endif %}
-                </td>
-                <td>
-                    {% if p.SignalP_Category and p.SignalP_Category.startswith('SPII') %}
-                    <span class="badge badge-orange">SPII Lipoprotein</span>
-                    {% elif p.SignalP_Category and p.SignalP_Category.startswith('SPI') %}
-                    <span class="badge badge-blue">SPI</span>
-                    {% elif p.SignalP_Category %}
-                    <span class="badge" style="background:#eee;color:#888;">OTHER</span>
-                    {% else %}
-                    <span class="badge" style="background:#eee;color:#888;">N/A</span>
-                    {% endif %}
-                    <small style="color:#888;">{% if p.SignalP_SPLen %}{{ p.SignalP_SPLen }}aa{% else %}-{% endif %}</small>
-                </td>
-                <td>
-                    {% if p.DeepTMHMM_Type in ('TM','SP+TM') %}
-                    <span class="badge badge-orange">{{ p.DeepTMHMM_Type }}</span>
-                    {% elif p.DeepTMHMM_Type %}
-                    <span class="badge badge-green">{{ p.DeepTMHMM_Type }}</span>
-                    {% else %}
-                    <span class="badge" style="background:#eee;color:#888;">N/A</span>
-                    {% endif %}
-                </td>
-                <td style="font-size:.8rem;max-width:170px;">{{ p.Pfam_Family.replace('；','; ') if p.Pfam_Family else '-' }}</td>
-            </tr>
+
+    <div class="filter-row">
+        <span class="section-title">Localization</span>
+        <div class="seg">
+            <a href="/proteins?view={{ view }}&loc=all&type={{ type_sel }}&spec={{ spec_sel|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if loc_sel == 'all' }}">All {{ total }}</a>
+            {% for k in loc_all %}
+            <a href="/proteins?view={{ view }}&loc={{ k|urlencode }}&type={{ type_sel }}&spec={{ spec_sel|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if loc_sel == k }}">{{ k }} {{ loc_counts[k] }}</a>
             {% endfor %}
-        </tbody>
-    </table>
+        </div>
+    </div>
+
+    <div class="filter-row">
+        <span class="section-title">Protein Type</span>
+        <div class="seg">
+            <a href="/proteins?view={{ view }}&loc={{ loc_sel|urlencode }}&type=all&spec={{ spec_sel|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if type_sel == 'all' }}">All {{ total }}</a>
+            {% for k in type_all %}
+            <a href="/proteins?view={{ view }}&loc={{ loc_sel|urlencode }}&type={{ k }}&spec={{ spec_sel|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if type_sel == k }}">{{ k }} {{ type_counts[k] }}</a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="filter-row">
+        <span class="section-title">Specificity</span>
+        <div class="seg">
+            <a href="/proteins?view={{ view }}&loc={{ loc_sel|urlencode }}&type={{ type_sel }}&spec=all{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if spec_sel == 'all' }}">All {{ total }}</a>
+            {% for k in spec_all %}{% if spec_counts[k] > 0 %}
+            <a href="/proteins?view={{ view }}&loc={{ loc_sel|urlencode }}&type={{ type_sel }}&spec={{ k|urlencode }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if spec_sel == k }}">{{ k }} {{ spec_counts[k] }}</a>
+            {% endif %}{% endfor %}
+        </div>
+    </div>
 </div>
-<p style="font-size:.82rem;color:#888;">
-    <strong>Full</strong> is the original protein sequence length; <strong>Design</strong> is the sequence length actually used for binder design (after removing the signal peptide / selecting the accessible region).
-    Localization integrates four tools — DeepLocPro 2, SignalP 6.0, DeepTMHMM and Pfam; see each protein detail page for the complete assessment.
+
+{% if view == 'card' %}
+<div class="sp-cards">
+    {% for p in proteins %}
+    <div class="sp-card {{ 'st-done' if p.qual_cnt else 'st-target' }}">
+        <div class="sp-head">
+            <span class="sp-id">{{ p.Species_ID }}</span>
+            <div style="display:flex;gap:.3rem;flex-wrap:wrap;">
+                <span class="badge {% if p.ptype == 'Secreted' %}badge-green{% elif p.ptype == 'Lipoprotein' %}badge-orange{% elif p.ptype == 'Beta-barrel' %}badge-teal{% elif p.ptype == 'Transmembrane' %}badge-indigo{% else %}badge-grey{% endif %}">{{ p.ptype }}</span>
+                {% if p.spec %}
+                <span class="badge {{ p.spec.tier_cls }}" title="{{ p.spec.raw }}">{{ p.spec.tier_en }}</span>
+                {% endif %}
+            </div>
+        </div>
+        <div class="sp-name"><a href="/proteins/{{ p.Protein_ID }}" class="mono">{{ p.Protein_ID }}</a></div>
+        <div class="sp-cn"><a href="/species/{{ p.Species_ID }}" style="color:inherit;"><em>{{ p.Scientific_Name }}</em></a> · {{ p.Chinese_Name }}</div>
+        <div class="sp-meta">
+            <span class="mono">{{ p.ID_Accession }}</span>
+            <span>{{ p.AA_Length }} aa{% if p.Full_Length %} / {{ p.Full_Length }} full{% endif %}</span>
+            {% if p.DeepLocPro_Location %}
+            <span>{{ p.DeepLocPro_Location }}{% if p.DeepLocPro_ExtProb is not none %} {{ '%.2f'|format(p.DeepLocPro_ExtProb) }}{% endif %}</span>
+            {% endif %}
+            <span>{{ p.qual_cnt }}/{{ p.binder_cnt }} passed</span>
+        </div>
+        <div class="sp-target">
+            <div class="binder-pills">
+                {% for b in p.binders %}
+                <a class="pill {{ 'ok' if b.Qualified else 'no' }}"
+                   href="/binders/{{ b.Binder_ID }}"
+                   title="{{ b.Binder_ID }} · dG {{ '%.2f'|format(b.Raw_Score) if b.Raw_Score is not none else 'n/a' }}">{{ b.Binder_ID.split('-')[-1] }}{% if b.Raw_Score is not none %} {{ '%.1f'|format(b.Raw_Score) }}{% endif %}</a>
+                {% endfor %}
+                {% if not p.binders %}<span class="sub">No binders designed yet</span>{% endif %}
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+{% if not proteins %}<div class="card"><div class="empty-state">No target matches these filters.</div></div>{% endif %}
+
+{% else %}
+<div class="card">
+    {% if proteins %}
+    <div class="table-wrap">
+        <table class="sortable">
+            <thead><tr>
+                <th>Protein</th><th>Species</th><th>Accession</th><th>Type</th><th>Specificity</th>
+                <th>Localization</th><th>SignalP</th><th>DeepTMHMM</th>
+                <th class="num">Full / Design</th><th class="num">Binders</th>
+            </tr></thead>
+            <tbody>
+                {% for p in proteins %}
+                <tr>
+                    <td><a href="/proteins/{{ p.Protein_ID }}" class="mono"><strong>{{ p.Protein_ID }}</strong></a></td>
+                    <td><a href="/species/{{ p.Species_ID }}"><em>{{ p.Scientific_Name }}</em></a><br>
+                        <span class="sub">{{ p.Chinese_Name }}</span></td>
+                    <td class="mono small">{{ p.ID_Accession }}</td>
+                    <td><span class="badge {% if p.ptype == 'Secreted' %}badge-green{% elif p.ptype == 'Lipoprotein' %}badge-orange{% elif p.ptype == 'Beta-barrel' %}badge-teal{% elif p.ptype == 'Transmembrane' %}badge-indigo{% else %}badge-grey{% endif %}">{{ p.ptype }}</span></td>
+                    <td>
+                        {% if p.spec %}<span class="badge {{ p.spec.tier_cls }}" title="{{ p.spec.raw }}">{{ p.spec.tier_en }}</span>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if p.DeepLocPro_Location == 'Extracellular' %}
+                        <span class="badge badge-green">Extracellular</span>
+                        {% elif p.DeepLocPro_Location %}
+                        <span class="badge badge-blue">{{ p.DeepLocPro_Location }}</span>
+                        {% else %}<span class="badge badge-grey">N/A</span>{% endif %}
+                        {% if p.DeepLocPro_ExtProb is not none %}
+                        <span class="sub mono">P={{ '%.3f'|format(p.DeepLocPro_ExtProb) }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        {% if p.SignalP_Category and p.SignalP_Category.startswith('SPII') %}
+                        <span class="badge badge-orange">SPII</span>
+                        {% elif p.SignalP_Category and p.SignalP_Category.startswith('SPI') %}
+                        <span class="badge badge-blue">SPI</span>
+                        {% elif p.SignalP_Category %}<span class="badge badge-grey">OTHER</span>
+                        {% else %}<span class="badge badge-grey">N/A</span>{% endif %}
+                        <span class="sub mono">{% if p.SignalP_SPLen %}{{ p.SignalP_SPLen }} aa{% else %}–{% endif %}</span>
+                    </td>
+                    <td>
+                        {% if p.DeepTMHMM_Type in ('TM', 'SP+TM', 'beta') %}
+                        <span class="badge badge-orange">{{ p.DeepTMHMM_Type }}</span>
+                        {% elif p.DeepTMHMM_Type %}<span class="badge badge-green">{{ p.DeepTMHMM_Type }}</span>
+                        {% else %}<span class="badge badge-grey">–</span>{% endif %}
+                    </td>
+                    <td class="num" data-sort="{{ p.AA_Length or 0 }}">{{ p.Full_Length }} <span class="sub">/ {{ p.AA_Length }}</span></td>
+                    <td class="num" data-sort="{{ p.binder_cnt }}"><span class="badge badge-green">{{ p.qual_cnt }}</span> / <b>{{ p.binder_cnt }}</b></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">No target matches these filters.</div>
+    {% endif %}
+</div>
+{% endif %}
+
+<p class="sub" style="margin-top:.6rem;">
+    <strong>Protein type</strong> is derived from SignalP / DeepTMHMM predictions:
+    Lipoprotein (Sec/SPII) › Beta-barrel › Transmembrane › Secreted (Sec/SPI) › Other.
+    <strong>Full</strong> is the uncleaved protein; <strong>Design</strong> is the construct actually used for binder design.
 </p>
 {% endblock %}

@@ -101,13 +101,15 @@ def main():
     import_species(conn)
     import_csv(conn, "proteins.csv", "Target_Protein",
         ["Species_ID","Protein_ID","ID_Accession","Full_Length","Full_Sequence","AA_Length",
-         "Design_Region","Protein_Sequence","Localization_Evidence","DeepLocPro_Location",
-         "DeepLocPro_ExtProb","SignalP_Category","SignalP_SPLen","DeepTMHMM_Type","Pfam_Family",
-         "Notes"])
+         "Design_Region","Protein_Sequence","Full_Fasta","Design_Fasta","Design_PDB",
+         "Localization_Evidence","DeepLocPro_Location","DeepLocPro_ExtProb","SignalP_Category",
+         "SignalP_SPLen","DeepTMHMM_Type","Pfam_Family","Specificity","Notes",
+         "Hotspots_Design"])
     import_csv(conn, "binders.csv", "Binder",
-        ["Binder_ID","Species_ID","Binder_Sequence","Length","Raw_Score","dG_sep_norm","dSASA_int",
-         "complex_norm","total_score","packstat","hbonds_int","pLDDT_total","pLDDT_binder",
-         "PAE_interaction","binder_RMSD","target_RMSD","Sequence_File","Structure_File","Notes"])
+        ["Binder_ID","Protein_ID","Species_ID","Binder_Sequence","Length","Raw_Score","dG_sep_norm",
+         "dSASA_int","complex_norm","total_score","packstat","hbonds_int","pLDDT_total",
+         "pLDDT_binder","PAE_interaction","binder_RMSD","target_RMSD","Sequence_File",
+         "Structure_File","Qualified","Notes"])
 
     c = conn.cursor()
     for t in ["Species", "Target_Protein", "Binder"]:

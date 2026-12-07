@@ -1,49 +1,472 @@
 {% extends "base.html" %}
 {% block title %}Gut Microbiota Targeted Peptide Design Database{% endblock %}
 {% block content %}
-<div style="text-align:center; padding:1rem 0 2rem;">
-    <h1 style="font-size:1.75rem; color:#1a5276; margin-bottom:.7rem; line-height:1.35;">Gut Microbiota Targeted Peptide Design Database</h1>
-    <p style="font-size:1.02rem; color:#2980b9; font-weight:500; margin-bottom:.9rem;">— A Bioinformatics Resource for Identifying Functional Bacteria in the Complex Gut Microbiota</p>
-    <p style="font-size:.82rem; color:#999;">肠道菌靶向多肽设计数据库 —— 面向复杂肠道菌群功能菌识别的生物信息资源库</p>
-</div>
+{% set s = stats %}
 
-<h2 style="font-size:1.3rem; color:#1a5276; margin-bottom:1rem;">Database Overview</h2>
+<section class="hero-editorial">
+    <div class="hero-grid">
+        <div>
+            <div class="hero-kicker"><span class="pulse"></span>AI-Driven Peptide Binder Resource</div>
+            <h1>Gut Microbiota Targeted Peptide Design Database</h1>
+            <div class="tagline">A bioinformatics resource for identifying functional bacteria in the complex gut microbiota</div>
+            <div class="tagline-cn">肠道菌靶向多肽设计数据库 · 面向复杂肠道菌群功能菌识别的生物信息资源库</div>
+
+            <form class="hero-search" onsubmit="return heroSearch(this);">
+                <select name="scope" aria-label="Search scope">
+                    <option value="/binders">Binders</option>
+                    <option value="/proteins">Targets</option>
+                    <option value="/species">Species</option>
+                </select>
+                <input type="text" name="q" placeholder="Search binder ID, sequence, target, or strain…">
+                <button type="submit">Explore</button>
+            </form>
+
+            <div class="hero-pills">
+                <span><b>{{ s.success_species }}/{{ s.species }}</b> strains covered</span>
+                <span><b>{{ s.pass_rate }}%</b> dG &lt; 0 pass rate</span>
+                <span><b>{{ s.md_binders }}</b> MD-validated complexes</span>
+                <span>RFdiffusion · ProteinMPNN · AF2 · Rosetta · GROMACS</span>
+            </div>
+        </div>
+
+        {% if carousel %}
+        <div class="stage-frame">
+            <div class="stage-top">
+                <span class="stage-label">3D Complex Showcase</span>
+                <div class="stage-controls">
+                    <button type="button" class="stage-btn on" id="car-spin-btn" onclick="carToggleSpin()">Spin</button>
+                    <button type="button" class="stage-btn" id="car-surf-btn" onclick="carToggleSurface()">Surface</button>
+                    <button type="button" class="stage-btn" id="car-theme-btn" onclick="carToggleTheme()">Light BG</button>
+                    <button type="button" class="stage-btn" onclick="carReset()">Reset</button>
+                </div>
+            </div>
+            <div id="car-wrap" class="stage-viewer-wrap">
+                <div id="carousel-viewer" class="viewer" style="height:295px;border:none;border-radius:10px;"></div>
+                <button type="button" class="car-btn prev" onclick="carMove(-1)" aria-label="Previous complex">&lsaquo;</button>
+                <button type="button" class="car-btn next" onclick="carMove(1)" aria-label="Next complex">&rsaquo;</button>
+            </div>
+            <div class="stage-caption">
+                <div>
+                    <a id="car-link" href="#"><span class="mono" id="car-id">–</span></a>
+                    <span id="car-meta" style="color:#94a3b8;margin-left:.45rem;font-size:.78rem;"></span>
+                </div>
+                <div class="stage-dots" id="car-dots"></div>
+            </div>
+            <div class="legend" style="margin-top:.4rem;color:#94a3b8;font-size:.73rem;">
+                <span><i style="background:#38bdf8"></i>Binder (Chain A)</span>
+                <span><i style="background:#fb7185"></i>Target Protein (Chain B)</span>
+                <span id="car-idx" style="margin-left:auto;font-family:var(--font-mono);"></span>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+</section>
 
 <div class="stats-grid">
-    <div class="stat-card"><div class="stat-number">{{ stats.species }}</div><div class="stat-label">Total Species</div></div>
-    <div class="stat-card"><div class="stat-number">{{ stats.proteins }}</div><div class="stat-label">Target Proteins</div></div>
-    <div class="stat-card stat-highlight"><div class="stat-number">{{ stats.success_species }}</div><div class="stat-label">Species with Binders</div></div>
-    <div class="stat-card stat-highlight"><div class="stat-number">{{ stats.success_proteins }}</div><div class="stat-label">Proteins with Binders</div></div>
-    <div class="stat-card"><div class="stat-number">{{ stats.binders }}</div><div class="stat-label">Total Binders</div></div>
+    <a href="/species" class="stat-card c1" style="text-decoration:none;color:inherit;">
+        <div class="stat-top">
+            <div class="icon"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="9" cy="10" r="1.4"/><circle cx="15" cy="14" r="1.4"/></svg></div>
+            <span class="badge badge-blue">{{ s.success_species }} active</span>
+        </div>
+        <div class="stat-number">{{ s.species }}</div>
+        <div class="stat-label">Bacterial Strains</div>
+        <div class="stat-sub">{{ s.species_pending }} pending in pipeline</div>
+    </a>
+    <a href="/proteins" class="stat-card c2" style="text-decoration:none;color:inherit;">
+        <div class="stat-top">
+            <div class="icon"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="5"/><circle cx="12" cy="12" r="3"/></svg></div>
+            <span class="badge badge-indigo">{{ s.success_proteins }} targeted</span>
+        </div>
+        <div class="stat-number">{{ s.proteins }}</div>
+        <div class="stat-label">Target Proteins</div>
+        <div class="stat-sub">Surface &amp; secreted constructs</div>
+    </a>
+    <a href="/binders" class="stat-card c3" style="text-decoration:none;color:inherit;">
+        <div class="stat-top">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/></svg></div>
+            <span class="badge badge-violet">Library</span>
+        </div>
+        <div class="stat-number">{{ s.binders }}</div>
+        <div class="stat-label">Designed Binders</div>
+        <div class="stat-sub">Rosetta &amp; AF2 evaluated</div>
+    </a>
+    <a href="/binders?status=pass" class="stat-card c4" style="text-decoration:none;color:inherit;">
+        <div class="stat-top">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 7"/></svg></div>
+            <span class="badge badge-green">{{ s.pass_rate }}%</span>
+        </div>
+        <div class="stat-number">{{ s.qualified }}</div>
+        <div class="stat-label">Passed dG &lt; 0</div>
+        <div class="mini-prog"><span style="width:{{ s.pass_rate }}%;"></span></div>
+    </a>
+    <a href="/md" class="stat-card c5" style="text-decoration:none;color:inherit;">
+        <div class="stat-top">
+            <div class="icon"><svg viewBox="0 0 24 24"><path d="M2 12h4l2-6 4 12 2-6h8"/></svg></div>
+            <span class="badge badge-teal">GROMACS</span>
+        </div>
+        <div class="stat-number">{{ s.md_binders }}</div>
+        <div class="stat-label">MD Validated</div>
+        <div class="stat-sub">8 trajectory metrics each</div>
+    </a>
+</div>
+
+<div class="grid-12">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Binding Energy vs. Interface Confidence</h2>
+                <div class="sub">Interactive Rosetta dG<sub>separated</sub> vs. AF2 interface PAE across {{ scatter_data|length }} scored binders</div>
+            </div>
+            <div class="seg" style="flex:none;">
+                <a href="#" id="zoom-focus" class="on" onclick="setScatterZoom(true);return false;">Focused (dG &le; 20)</a>
+                <a href="#" id="zoom-all" onclick="setScatterZoom(false);return false;">All Scored</a>
+            </div>
+        </div>
+        <div class="chart-wrap">
+            <svg id="home-scatter" class="chart-svg" viewBox="0 0 640 330"></svg>
+        </div>
+        <div class="legend" style="margin-top:.4rem;">
+            <span><i style="background:#059669"></i>Passed (dG &lt; 0)</span>
+            <span><i style="background:#e11d48"></i>Not passed (dG &ge; 0)</span>
+            <span><i style="background:#fff;border:2px solid #0284c7"></i>MD validated ring</span>
+            <span class="sub" style="margin-left:auto;">Click any point to inspect binder</span>
+        </div>
+    </div>
+
+    <div class="card">
+        <div class="card-head">
+            <h2>Pipeline &amp; Target Composition</h2>
+            <a href="/proteins" class="sub">explore targets &rarr;</a>
+        </div>
+        <div class="section-title">Screening Funnel</div>
+        <div class="funnel" style="margin-bottom:1.15rem;">
+            <div class="funnel-row r1">
+                <span class="funnel-label">Bacterial Strains</span>
+                <span class="funnel-track"><span class="funnel-bar" style="width:100%"></span></span>
+                <span class="funnel-val">{{ s.species }}</span>
+            </div>
+            <div class="funnel-row r2">
+                <span class="funnel-label">Covered Strains</span>
+                <span class="funnel-track"><span class="funnel-bar" style="width:{{ (100.0 * s.success_species / s.species)|round(1) if s.species else 0 }}%"></span></span>
+                <span class="funnel-val">{{ s.success_species }} / {{ s.species }}</span>
+            </div>
+            <div class="funnel-row r3">
+                <span class="funnel-label">Designed Binders</span>
+                <span class="funnel-track"><span class="funnel-bar" style="width:100%"></span></span>
+                <span class="funnel-val">{{ s.binders }}</span>
+            </div>
+            <div class="funnel-row r4">
+                <span class="funnel-label">Passed dG &lt; 0</span>
+                <span class="funnel-track"><span class="funnel-bar" style="width:{{ s.pass_rate }}%"></span></span>
+                <span class="funnel-val">{{ s.qualified }} ({{ s.pass_rate }}%)</span>
+            </div>
+            <div class="funnel-row r5">
+                <span class="funnel-label">MD Validated</span>
+                <span class="funnel-track"><span class="funnel-bar" style="width:{{ (100.0 * s.md_binders / s.binders)|round(1) if s.binders else 0 }}%"></span></span>
+                <span class="funnel-val">{{ s.md_binders }}</span>
+            </div>
+        </div>
+
+        <div class="section-title">Target Protein Classes ({{ s.proteins }})</div>
+        {% set pcolors = {'Secreted':'#059669','Lipoprotein':'#d97706','Beta-barrel':'#0d9488','Transmembrane':'#4f46e5','Other':'#94a3b8'} %}
+        <div class="loc-stack" style="height:14px;">
+            {% for k, cnt in type_counts.items() %}{% if cnt > 0 %}
+            <span class="loc-seg" style="width:{{ (100.0 * cnt / s.proteins)|round(2) }}%;background:{{ pcolors[k] }};" title="{{ k }}: {{ cnt }}"></span>
+            {% endif %}{% endfor %}
+        </div>
+        <div class="loc-legend" style="margin-bottom:1.05rem;">
+            {% for k, cnt in type_counts.items() %}{% if cnt > 0 %}
+            <span><i style="background:{{ pcolors[k] }}"></i>{{ k }} <b>{{ cnt }}</b></span>
+            {% endif %}{% endfor %}
+        </div>
+
+        <div class="section-title">Targeting Specificity Scope</div>
+        {% set scolors = {'Species-specific':'#059669','Genus-specific':'#2563eb','Broad (Family+)':'#d97706','Unannotated':'#cbd5e1'} %}
+        <div class="loc-stack" style="height:14px;">
+            {% for k, cnt in spec_counts.items() %}{% if cnt > 0 %}
+            <span class="loc-seg" style="width:{{ (100.0 * cnt / s.proteins)|round(2) }}%;background:{{ scolors[k] }};" title="{{ k }}: {{ cnt }}"></span>
+            {% endif %}{% endfor %}
+        </div>
+        <div class="loc-legend">
+            {% for k, cnt in spec_counts.items() %}{% if cnt > 0 %}
+            <span><i style="background:{{ scolors[k] }}"></i>{{ k }} <b>{{ cnt }}</b></span>
+            {% endif %}{% endfor %}
+        </div>
+    </div>
 </div>
 
 {% if recent %}
+{% set best_dg = recent[0].Raw_Score if recent[0].Raw_Score else -80 %}
 <div class="card">
-    <h2>Top Binders (sorted by interface energy)</h2>
-    <table>
-        <thead><tr><th>Binder ID</th><th>Species</th><th>Sequence</th><th>Length</th><th>Interface Energy dG</th></tr></thead>
-        <tbody>
-            {% for b in recent %}
-            <tr>
-                <td><a href="/binders/{{ b.Binder_ID }}"><strong>{{ b.Binder_ID }}</strong></a></td>
-                <td><em>{{ b.Scientific_Name }}</em><br><small>{{ b.Chinese_Name }} ({{ b.Species_ID }})</small></td>
-                <td style="font-family:monospace; font-size:.83rem;">{{ b.Binder_Sequence }}</td>
-                <td>{{ b.Length or '-' }}</td>
-                <td>
-                    {% if b.Raw_Score %}
-                    <span class="badge {% if b.Raw_Score < -6 %}badge-green{% elif b.Raw_Score < -4 %}badge-blue{% else %}badge-orange{% endif %}">
-                        {{ "%.2f"|format(b.Raw_Score) }}
-                    </span>{% else %}-{% endif %}
-                </td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    <div class="card-head">
+        <div>
+            <h2>Top Binders by Interface Energy</h2>
+            <div class="sub">Lowest Rosetta dG<sub>separated</sub> candidates passing the dG &lt; 0 screen</div>
+        </div>
+        <div style="display:flex;gap:.5rem;">
+            <a href="/binders?view=landscape" class="btn ghost sm">Landscape Plot</a>
+            <a href="/binders" class="btn sm">Browse All {{ s.binders }} &rarr;</a>
+        </div>
+    </div>
+    <div class="table-wrap">
+        <table class="sortable">
+            <thead><tr>
+                <th>Binder</th><th>Species</th><th>Target</th>
+                <th class="num">dG (REU)</th><th class="num">pLDDT</th><th class="num">PAE</th>
+                <th class="num">dSASA (Å²)</th><th class="num">H-bonds</th><th class="nosort">MD</th>
+            </tr></thead>
+            <tbody>
+                {% for b in recent %}
+                {% set pct = ((b.Raw_Score / best_dg) * 100)|round(1) if best_dg else 0 %}
+                <tr>
+                    <td><a href="/binders/{{ b.Binder_ID }}" class="mono"><strong>{{ b.Binder_ID }}</strong></a></td>
+                    <td><em>{{ b.Scientific_Name }}</em><br><span class="sub">{{ b.Chinese_Name }}</span></td>
+                    <td><a href="/proteins/{{ b.Protein_ID }}" class="mono small">{{ b.Protein_ID }}</a></td>
+                    <td class="num" data-sort="{{ b.Raw_Score }}">
+                        <div class="e-cell">
+                            <span class="e-bar"><span style="width:{{ [pct, 100]|min }}%;"></span></span>
+                            <span class="badge badge-green">{{ "%.2f"|format(b.Raw_Score) }}</span>
+                        </div>
+                    </td>
+                    <td class="num" data-sort="{{ b.pLDDT_binder if b.pLDDT_binder is not none else '' }}">
+                        {% if b.pLDDT_binder is not none %}
+                        <span class="badge {% if b.pLDDT_binder >= 90 %}badge-blue{% elif b.pLDDT_binder >= 70 %}badge-teal{% else %}badge-orange{% endif %}">{{ "%.1f"|format(b.pLDDT_binder) }}</span>
+                        {% else %}–{% endif %}
+                    </td>
+                    <td class="num">{{ "%.2f"|format(b.PAE_interaction) if b.PAE_interaction is not none else '–' }}</td>
+                    <td class="num">{{ "%.0f"|format(b.dSASA_int) if b.dSASA_int is not none else '–' }}</td>
+                    <td class="num">{{ b.hbonds_int if b.hbonds_int is not none else '–' }}</td>
+                    <td>
+                        {% if b.Binder_ID in md_ids %}
+                        <a href="/md/{{ b.Species_ID }}/{{ b.Binder_ID }}" class="badge badge-md">8 plots</a>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
 </div>
 {% else %}
-<div class="card empty-state">
-    <p>No Binder data available.</p>
-    <p style="font-size:.85rem;">Populate data/proteins.csv and data/binders.csv, then run <code>python batch_import.py</code></p>
+<div class="card"><div class="empty-state">No binder data yet.</div></div>
+{% endif %}
+
+{% if pending %}
+<div class="card tight">
+    <div class="card-head" style="margin-bottom:.55rem;">
+        <h2 style="font-size:.92rem;">Pipeline Queue ({{ pending|length }} strains pending binder design)</h2>
+        <a href="/species?status=pending" class="sub">view in Species &rarr;</a>
+    </div>
+    <div class="chips">
+        {% for p in pending %}
+        <a href="/species/{{ p.Species_ID }}" class="chip" style="text-decoration:none;">
+            <b class="mono">{{ p.Species_ID }}</b> · <em>{{ p.Scientific_Name }}</em>
+        </a>
+        {% endfor %}
+    </div>
 </div>
+{% endif %}
+
+<script>
+function heroSearch(form){
+    var scope = form.scope.value || '/binders';
+    var q = (form.q.value || '').trim();
+    window.location.href = q ? (scope + '?q=' + encodeURIComponent(q)) : scope;
+    return false;
+}
+</script>
+
+{% if scatter_data %}
+<script>
+(function(){
+    var raw = {{ scatter_data|tojson }};
+    var svg = document.getElementById('home-scatter');
+    var tip = document.getElementById('global-tip');
+    var focused = true;
+
+    window.setScatterZoom = function(isFocus){
+        focused = isFocus;
+        document.getElementById('zoom-focus').classList.toggle('on', isFocus);
+        document.getElementById('zoom-all').classList.toggle('on', !isFocus);
+        draw();
+    };
+
+    function draw(){
+        var pts = focused ? raw.filter(function(d){ return d.dg <= 20; }) : raw.slice();
+        var W = 640, H = 330, pad = {l:54, r:20, t:18, b:42};
+        var pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+        var xVals = pts.map(function(d){ return d.pae; });
+        var yVals = pts.map(function(d){ return d.dg; });
+        var xMin = Math.floor(Math.min.apply(null, xVals) - 0.5);
+        var xMax = Math.ceil(Math.max.apply(null, xVals) + 0.5);
+        var yMin = Math.floor(Math.min.apply(null, yVals) / 10) * 10 - 5;
+        var yMax = Math.ceil(Math.max(5, Math.max.apply(null, yVals)) / 10) * 10;
+
+        function sx(v){ return pad.l + (v - xMin) / (xMax - xMin || 1) * pw; }
+        function sy(v){ return pad.t + (1 - (v - yMin) / (yMax - yMin || 1)) * ph; }
+
+        var out = [];
+        // Sweet-spot quadrant: dG < 0 and PAE <= 10
+        var qx2 = Math.min(sx(10), pad.l + pw);
+        var qy1 = Math.max(sy(0), pad.t);
+        if (qx2 > pad.l && sy(yMin) > qy1) {
+            out.push('<rect x="'+pad.l+'" y="'+qy1+'" width="'+(qx2-pad.l)+'" height="'+(sy(yMin)-qy1)+'" fill="rgba(16,185,129,0.06)" />');
+            out.push('<text x="'+(pad.l+8)+'" y="'+(sy(yMin)-8)+'" font-size="10" font-weight="600" fill="#059669" opacity="0.85">Optimal Zone (dG &lt; 0, PAE &lt; 10)</text>');
+        }
+
+        // Gridlines
+        var yStep = (yMax - yMin) > 160 ? 50 : ((yMax - yMin) > 80 ? 20 : 10);
+        for (var yv = Math.ceil(yMin / yStep) * yStep; yv <= yMax; yv += yStep) {
+            var yy = sy(yv);
+            var isZero = (yv === 0);
+            out.push('<line x1="'+pad.l+'" y1="'+yy+'" x2="'+(pad.l+pw)+'" y2="'+yy+'" stroke="'+(isZero?'#059669':'#e2e8f0')+'" stroke-width="'+(isZero?1.4:1)+'" '+(isZero?'stroke-dasharray="5 4"':'')+'/>');
+            out.push('<text x="'+(pad.l-8)+'" y="'+(yy+3.5)+'" text-anchor="end" font-size="10.5" fill="'+(isZero?'#059669':'#64748b')+'" font-family="var(--font-mono)">'+yv+'</text>');
+        }
+        var xStep = (xMax - xMin) > 10 ? 2 : 1;
+        for (var xv = Math.ceil(xMin); xv <= xMax; xv += xStep) {
+            var xx = sx(xv);
+            var isTen = (xv === 10);
+            out.push('<line x1="'+xx+'" y1="'+pad.t+'" x2="'+xx+'" y2="'+(pad.t+ph)+'" stroke="'+(isTen?'#0d9488':'#f1f5f9')+'" stroke-width="'+(isTen?1.3:1)+'" '+(isTen?'stroke-dasharray="4 4"':'')+'/>');
+            out.push('<text x="'+xx+'" y="'+(pad.t+ph+16)+'" text-anchor="middle" font-size="10.5" fill="#64748b" font-family="var(--font-mono)">'+xv+'</text>');
+        }
+
+        // Axes labels
+        out.push('<rect x="'+pad.l+'" y="'+pad.t+'" width="'+pw+'" height="'+ph+'" fill="none" stroke="#cbd5e1" stroke-width="1"/>');
+        out.push('<text x="'+(pad.l+pw/2)+'" y="'+(H-6)+'" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">AF2 Interface PAE (lower = higher confidence)</text>');
+        out.push('<text transform="rotate(-90)" x="'+(-(pad.t+ph/2))+'" y="15" text-anchor="middle" font-size="11.5" font-weight="600" fill="#475569">Rosetta dG_separated (REU)</text>');
+
+        // Points
+        pts.forEach(function(d, idx){
+            var cx = sx(d.pae), cy = sy(d.dg);
+            var r = 4.2 + Math.min(3.8, (d.dsasa || 800) / 700);
+            var fill = d.qual ? 'rgba(5,150,105,0.78)' : 'rgba(225,29,72,0.72)';
+            var stroke = d.md ? '#0284c7' : '#ffffff';
+            var sw = d.md ? 1.8 : 1;
+            out.push('<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+sw+'" style="cursor:pointer" data-idx="'+idx+'" />');
+        });
+
+        svg.innerHTML = out.join('');
+
+        svg.querySelectorAll('circle[data-idx]').forEach(function(c){
+            var d = pts[parseInt(c.getAttribute('data-idx'), 10)];
+            c.addEventListener('mouseenter', function(e){
+                c.setAttribute('stroke-width', '2.5');
+                tip.innerHTML = '<div class="t-id">'+d.id+'</div>'
+                    + '<div class="t-sp">'+d.sp+' ('+d.pid+')</div>'
+                    + '<div class="t-row"><span>dG_separated</span><b>'+d.dg.toFixed(2)+' REU</b></div>'
+                    + '<div class="t-row"><span>Interface PAE</span><b>'+d.pae.toFixed(2)+'</b></div>'
+                    + (d.plddt !== null ? '<div class="t-row"><span>Binder pLDDT</span><b>'+d.plddt.toFixed(1)+'</b></div>' : '')
+                    + '<div class="t-row"><span>dSASA_int</span><b>'+d.dsasa+' Å²</b></div>'
+                    + (d.md ? '<div class="t-row"><span>MD Validation</span><b style="color:#5eead4">8 plots</b></div>' : '');
+                tip.style.display = 'block';
+            });
+            c.addEventListener('mousemove', function(e){
+                tip.style.left = (e.clientX + 14) + 'px';
+                tip.style.top = (e.clientY - 12) + 'px';
+            });
+            c.addEventListener('mouseleave', function(){
+                c.setAttribute('stroke-width', d.md ? '1.8' : '1');
+                tip.style.display = 'none';
+            });
+            c.addEventListener('click', function(){
+                window.location.href = '/binders/' + encodeURIComponent(d.id);
+            });
+        });
+    }
+    draw();
+})();
+</script>
+{% endif %}
+
+{% if carousel %}
+<script>
+(function(){
+    var data = {{ carousel|tojson }};
+    var i = 0, viewer = null, cache = {}, spinning = true, showSurface = false, darkBg = true, surfObj = null;
+    var box = document.getElementById('carousel-viewer');
+    var wrap = document.getElementById('car-wrap');
+
+    // Dots
+    var dotsEl = document.getElementById('car-dots');
+    data.forEach(function(_, idx){
+        var b = document.createElement('button');
+        b.type = 'button'; b.className = 'stage-dot'; b.ariaLabel = 'Complex ' + (idx+1);
+        b.onclick = function(){ show(idx); };
+        dotsEl.appendChild(b);
+    });
+
+    function bgHex(){ return darkBg ? '#080e1c' : '#f8fafc'; }
+
+    function paint(txt){
+        box.innerHTML = '';
+        viewer = $3Dmol.createViewer(box, {backgroundColor: bgHex()});
+        surfObj = null;
+        viewer.addModel(txt, 'pdb');
+        viewer.setStyle({}, {cartoon:{style:'rectangle', thickness:0.42, arrows:true, color:'#fb7185'}});
+        viewer.setStyle({chain:'A'}, {cartoon:{style:'rectangle', thickness:0.55, arrows:true, color:'#38bdf8'}});
+        if (showSurface) {
+            surfObj = viewer.addSurface($3Dmol.SurfaceType.VDW, {opacity:0.32, color:'#cbd5e1'}, {chain:'B'});
+        }
+        viewer.zoomTo();
+        if (spinning) viewer.spin('y', 0.65);
+        viewer.render();
+    }
+
+    function show(n){
+        i = (n + data.length) % data.length;
+        var it = data[i];
+        document.getElementById('car-id').textContent = it.id;
+        document.getElementById('car-link').href = '/binders/' + it.id;
+        var meta = it.species;
+        if (it.dg !== null) meta += ' · dG ' + it.dg.toFixed(2);
+        if (it.pae !== null) meta += ' · PAE ' + it.pae.toFixed(2);
+        if (it.plddt !== null) meta += ' · pLDDT ' + it.plddt.toFixed(1);
+        document.getElementById('car-meta').textContent = meta;
+        document.getElementById('car-idx').textContent = (i+1) + ' / ' + data.length;
+        Array.prototype.forEach.call(dotsEl.children, function(d, idx){ d.classList.toggle('on', idx === i); });
+
+        if (cache[it.file]) { paint(cache[it.file]); return; }
+        box.innerHTML = '<div style="padding:7rem 0;text-align:center;color:#94a3b8;font-size:.85rem;">Loading 3D complex…</div>';
+        fetch('/static/pdb_files/' + encodeURIComponent(it.file))
+          .then(function(r){ if (!r.ok) throw new Error('HTTP ' + r.status); return r.text(); })
+          .then(function(t){ cache[it.file] = t; paint(t); })
+          .catch(function(err){
+              box.innerHTML = '<div style="padding:7rem 0;text-align:center;color:#94a3b8;font-size:.85rem;">Structure preview unavailable</div>';
+          });
+    }
+
+    window.carMove = function(d){ show(i + d); };
+    window.carToggleSpin = function(){
+        spinning = !spinning;
+        document.getElementById('car-spin-btn').classList.toggle('on', spinning);
+        if (viewer) { viewer.spin(spinning ? 'y' : false, 0.65); }
+    };
+    window.carToggleSurface = function(){
+        showSurface = !showSurface;
+        document.getElementById('car-surf-btn').classList.toggle('on', showSurface);
+        var it = data[i];
+        if (it && cache[it.file]) paint(cache[it.file]);
+    };
+    window.carToggleTheme = function(){
+        darkBg = !darkBg;
+        var btn = document.getElementById('car-theme-btn');
+        btn.textContent = darkBg ? 'Light BG' : 'Dark BG';
+        btn.classList.toggle('on', !darkBg);
+        wrap.classList.toggle('light', !darkBg);
+        if (viewer) { viewer.setBackgroundColor(bgHex()); viewer.render(); }
+    };
+    window.carReset = function(){
+        if (viewer) { viewer.zoomTo(); viewer.render(); }
+    };
+
+    document.addEventListener('keydown', function(e){
+        if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
+        if (e.key === 'ArrowLeft') show(i - 1);
+        if (e.key === 'ArrowRight') show(i + 1);
+    });
+    show(0);
+})();
+</script>
 {% endif %}
 {% endblock %}

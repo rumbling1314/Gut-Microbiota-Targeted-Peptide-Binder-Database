@@ -1,172 +1,379 @@
 {% extends "base.html" %}
-{% block title %}{{ p.Protein_ID }} - Protein Detail{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+    <a href="/">Home</a><span class="sep">/</span>
+    <a href="/proteins">Targets</a><span class="sep">/</span>
+    <a href="/species/{{ p.Species_ID }}">{{ p.Species_ID }}</a><span class="sep">/</span>
+    <span>{{ p.Protein_ID }}</span>
+</div>
+{% endblock %}
+{% block title %}{{ p.Protein_ID }} · Target Protein{% endblock %}
 {% block content %}
-<h1>{{ p.Protein_ID }}</h1>
 
-<div class="card">
-    <h2>Basic Information</h2>
-    <div class="detail-grid">
-        <div class="detail-label">Protein ID</div><div><strong>{{ p.Protein_ID }}</strong></div>
-        <div class="detail-label">Accession (ID)</div><div style="font-family:monospace;">{{ p.ID_Accession }}</div>
-        <div class="detail-label">Species</div><div><a href="/species/{{ p.Species_ID }}"><em>{{ p.Scientific_Name }}</em> ({{ p.Chinese_Name }})</a></div>
-        <div class="detail-label">Full / Design Length</div><div>{{ p.Full_Length }} aa <small style="color:#888;">/ Design {{ p.AA_Length }} aa{% if p.Design_Region %} (residues {{ p.Design_Region }}){% endif %}</small></div>
-        <div class="detail-label">Localization Evidence (detailed)</div><div>{{ p.Localization_Evidence }}</div>
-    </div>
-</div>
-
-<div class="card">
-    <h2>Subcellular Localization Prediction</h2>
-    <div class="detail-grid">
-        <div class="detail-label">DeepLocPro 2</div>
-        <div>
-            {% if p.DeepLocPro_Location == 'Extracellular' %}
-            <span class="badge badge-green">Extracellular</span>
-            {% elif p.DeepLocPro_Location %}
-            <span class="badge badge-blue">{{ p.DeepLocPro_Location }}</span>
-            {% else %}
-            <span class="badge">N/A</span>
-            {% endif %}
-            {% if p.DeepLocPro_ExtProb is not none %}
-            <small style="color:#888;">Ext. probability {{ '%.4f'|format(p.DeepLocPro_ExtProb) }}</small>
-            {% else %}
-            <small style="color:#888;">Ext. probability N/A</small>
-            {% endif %}
-        </div>
-        <div class="detail-label">SignalP 6.0</div>
-        <div>{% if p.SignalP_Category %}{{ p.SignalP_Category }}{% else %}<span style="color:#999;">N/A</span>{% endif %} <small style="color:#888;">SP length {% if p.SignalP_SPLen %}{{ p.SignalP_SPLen }} aa{% else %}no signal peptide{% endif %}</small></div>
-        <div class="detail-label">DeepTMHMM</div>
-        <div>
-            {% if not p.DeepTMHMM_Type %}
-            <span class="badge">N/A</span>
-            {% elif p.DeepTMHMM_Type in ('TM', 'SP+TM', 'beta') %}
-            <span class="badge badge-orange">{{ p.DeepTMHMM_Type }}</span>
-            {% else %}
-            <span class="badge badge-green">{{ p.DeepTMHMM_Type }}</span>
-            {% endif %}
-        </div>
-        <div class="detail-label">Pfam Family</div>
-        <div>
-            {% if p.Pfam_Family %}
-                {% for fam in p.Pfam_Family.replace('；',';').split(';') %}
-                    {% if fam.strip() %}<span class="badge badge-blue" style="margin:.1rem;">{{ fam.strip() }}</span>{% endif %}
-                {% endfor %}
-            {% else %}<span style="color:#999;">No domain hit</span>{% endif %}
-        </div>
-    </div>
-</div>
-
-<div class="card">
-    <h2 style="display:flex;justify-content:space-between;align-items:center;">
-        Design construct sequence ({{ p.AA_Length }} aa{% if p.Design_Region %}, residues {{ p.Design_Region }} of the full-length protein{% endif %})
-        <button onclick="navigator.clipboard.writeText(document.getElementById('seq').innerText);this.innerText='Copied'"
-                style="font-size:.75rem;padding:.2rem .7rem;background:#2980b9;color:#fff;border:none;border-radius:5px;cursor:pointer;">Copy</button>
-    </h2>
-    <div id="seq" class="seq-box" style="white-space:pre-wrap;word-break:break-all;">{{ p.Protein_Sequence }}</div>
-</div>
-
-{% if p.Full_Sequence %}
-<div class="card">
-    <h2 style="display:flex;justify-content:space-between;align-items:center;">
-        Full-length protein sequence (uncleaved, {{ p.Full_Length }} aa)
-        <button onclick="navigator.clipboard.writeText(document.getElementById('fullseq').innerText);this.innerText='Copied'"
-                style="font-size:.75rem;padding:.2rem .7rem;background:#7f8c8d;color:#fff;border:none;border-radius:5px;cursor:pointer;">Copy</button>
-    </h2>
-    <div id="fullseq" class="seq-box" style="white-space:pre-wrap;word-break:break-all;">{{ p.Full_Sequence }}</div>
-    <p style="font-size:.82rem;color:#888;margin-top:.5rem;">
-        The design in this database used the construct above (residues {{ p.Design_Region }}),
-        i.e. the mature protein after signal-peptide removal; this card keeps the original
-        uncleaved sequence for reference.
-    </p>
-</div>
-{% endif %}
-
-{% if p.Notes %}
-<div class="card">
-    <h2>Hotspot Residues</h2>
+<div class="page-head">
     <div>
-        {% for h in p.Notes.replace('Hotspots:','').split(',') %}
-        <span class="badge badge-orange" style="margin:.12rem;font-weight:500;">{{ h }}</span>
-        {% endfor %}
+        <h1>{{ p.Protein_ID }} <span class="sub mono" style="font-weight:500;">{{ p.ID_Accession }}</span></h1>
+    </div>
+    <div class="chips">
+        <span class="chip"><a href="/species/{{ p.Species_ID }}"><b>{{ p.Species_ID }}</b></a> · <em>{{ p.Scientific_Name }}</em></span>
+        <span class="chip">Type <b>{{ ptype }}</b></span>
+        <span class="chip">Full <b>{{ p.Full_Length }}</b> aa</span>
+        <span class="chip">Design <b>{{ p.AA_Length }}</b> aa{% if p.Design_Region %} <span class="sub">({{ p.Design_Region }})</span>{% endif %}</span>
+        <span class="chip">Binders <b>{{ binders|length }}</b></span>
+        {% if hot %}<span class="chip">Hotspots <b>{{ hot|length }}</b></span>{% endif %}
+    </div>
+</div>
+
+{% if p.Full_Length %}
+<div class="card">
+    <div class="card-head">
+        <h2>Sequence Construct &amp; Hotspot Architecture</h2>
+        <span class="sub">Full-length protein (1–{{ p.Full_Length }} aa){% if region %} · Design construct ({{ p.Design_Region }}){% endif %}</span>
+    </div>
+    <div class="chart-wrap">
+        <svg id="seq-arch-svg" class="chart-svg" viewBox="0 0 920 112"></svg>
+    </div>
+    <div class="legend" style="margin-top:.35rem;">
+        <span><i style="background:#cbd5e1"></i>Full-length precursor</span>
+        {% if p.SignalP_SPLen %}<span><i style="background:#f59e0b"></i>Signal peptide (1–{{ p.SignalP_SPLen }})</span>{% endif %}
+        {% if region %}<span><i style="background:#0d9488"></i>Design construct ({{ p.Design_Region }})</span>{% endif %}
+        {% if hot_full or hot_design %}<span><i style="background:#e11d48"></i>RFdiffusion hotspots ({{ hot|length }})</span>{% endif %}
     </div>
 </div>
 {% endif %}
 
-{% if binders %}
-<div class="card">
-    <h2>Corresponding Binders ({{ binders|length }})</h2>
-    <table>
-        <thead><tr><th>Binder ID</th><th>Sequence</th><th>Length</th><th>Score</th><th>Structure File</th></tr></thead>
-        <tbody>
-            {% for b in binders %}
-            <tr>
-                <td><a href="/binders/{{ b.Binder_ID }}"><strong>{{ b.Binder_ID }}</strong></a></td>
-                <td style="font-family:monospace;font-size:.82rem;">{{ b.Binder_Sequence }}</td>
-                <td>{{ b.Length or '-' }}</td>
-                <td>
-                    {% if b.Raw_Score %}
-                    <span class="badge {% if b.Raw_Score < -6 %}badge-green{% elif b.Raw_Score < -4 %}badge-blue{% else %}badge-orange{% endif %}">{{ "%.2f"|format(b.Raw_Score) }}</span>
-                    {% else %}-{% endif %}
-                </td>
-                <td style="font-size:.8rem;">{{ b.Structure_File or '-' }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+<div class="grid-2">
+    <div class="card">
+        <h2>Localization &amp; Domain Evidence</h2>
+        <div class="detail-grid">
+            <div class="detail-label">DeepLocPro 1.0</div>
+            <div>
+                {% if p.DeepLocPro_Location == 'Extracellular' %}<span class="badge badge-green">Extracellular</span>
+                {% elif p.DeepLocPro_Location %}<span class="badge badge-blue">{{ p.DeepLocPro_Location }}</span>
+                {% else %}<span class="badge badge-grey">N/A</span>{% endif %}
+                {% if p.DeepLocPro_ExtProb is not none %}
+                <span class="sub mono">extracellular P = {{ '%.4f'|format(p.DeepLocPro_ExtProb) }}</span>{% endif %}
+            </div>
+
+            <div class="detail-label">SignalP 6.0</div>
+            <div>
+                {% if p.SignalP_Category %}<b>{{ p.SignalP_Category }}</b>{% else %}<span class="sub">not run</span>{% endif %}
+                {% if p.SignalP_SPLen %}<span class="sub">· signal peptide 1–{{ p.SignalP_SPLen }} aa</span>{% endif %}
+            </div>
+
+            <div class="detail-label">DeepTMHMM</div>
+            <div>{% if p.DeepTMHMM_Type %}<span class="badge {% if p.DeepTMHMM_Type in ('TM','SP+TM','beta') %}badge-orange{% else %}badge-green{% endif %}">{{ p.DeepTMHMM_Type }}</span>{% else %}<span class="sub">not run</span>{% endif %}</div>
+
+            <div class="detail-label">Pfam</div>
+            <div>
+                {% if p.Pfam_Family %}
+                    {% for fam in p.Pfam_Family.replace('；',';').split(';') %}
+                        {% if fam.strip() %}<span class="badge badge-blue" style="margin:.1rem .2rem .1rem 0;">{{ fam.strip() }}</span>{% endif %}
+                    {% endfor %}
+                {% else %}<span class="sub">No Pfam hit</span>{% endif %}
+            </div>
+        </div>
+        {% if loc_bars %}
+        <div class="section-title" style="margin-top:1rem;margin-bottom:.3rem;">Compartment Probabilities</div>
+        <div class="loc-stack">
+            {% for lb in loc_bars %}{% if lb.p > 0 %}<span class="loc-seg" style="width:{{ lb.p }}%;background:{{ lb.color }};" title="{{ lb.name }}: {{ lb.p }}%"></span>{% endif %}{% endfor %}
+        </div>
+        <div class="loc-legend">
+            {% for lb in loc_bars %}{% if lb.p >= 0.5 %}
+            <span><i style="background:{{ lb.color }}"></i>{{ lb.name }} <b>{{ '%.1f'|format(lb.p) }}%</b></span>
+            {% endif %}{% endfor %}
+        </div>
+        {% endif %}
+        {% if p.Localization_Evidence %}
+        <p class="sub" style="margin-top:.85rem;padding-top:.7rem;border-top:1px solid var(--line-soft);">{{ p.Localization_Evidence }}</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Specificity &amp; Sequence Files</h2>
+        {% if spec %}
+        <div style="background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:.85rem 1rem;margin-bottom:1rem;">
+            <div style="display:flex;align-items:center;gap:.5rem;flex-wrap:wrap;margin-bottom:.5rem;">
+                <span class="badge {{ spec.tier_cls }}">{{ spec.tier_en }} ({{ spec.tier }})</span>
+                {% if spec.scope %}<span class="badge badge-teal">{{ spec.scope }}</span>{% endif %}
+                {% if spec.res_info %}<span class="sub mono">{{ spec.res_info }}</span>{% endif %}
+            </div>
+            {% if spec.cross %}
+            <div class="small muted" style="margin-bottom:.25rem;font-weight:600;">Closest sequence cross-reactivity:</div>
+            <div style="display:flex;flex-wrap:wrap;gap:.35rem;">
+                {% for cr in spec.cross %}
+                <span class="chip" style="font-size:.74rem;padding:.15rem .55rem;">{{ cr }}</span>
+                {% endfor %}
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <div class="detail-grid">
+            <div class="detail-label">Full-length FASTA</div>
+            <div class="mono small">
+                {% if fasta.full %}<a href="/static/target_fasta/{{ fasta.full }}" download>{{ fasta.full }}</a>{% else %}<span class="sub">–</span>{% endif %}
+            </div>
+            <div class="detail-label">Design construct FASTA</div>
+            <div class="mono small">
+                {% if fasta.design %}<a href="/static/target_fasta/{{ fasta.design }}" download>{{ fasta.design }}</a>{% else %}<span class="sub">–</span>{% endif %}
+            </div>
+            <div class="detail-label">Design structure PDB</div>
+            <div class="mono small">
+                {% if p.Design_PDB %}<a href="/static/target_pdb_files/{{ p.Design_PDB }}" download>{{ p.Design_PDB }}</a>{% else %}<span class="sub">–</span>{% endif %}
+            </div>
+            <div class="detail-label">Complexes</div>
+            <div class="small">{{ binders|length }} binder structure{{ '' if binders|length == 1 else 's' }} in <span class="mono">static/pdb_files</span></div>
+        </div>
+        <p class="sub" style="margin-top:.85rem;">
+            The design construct is the mature protein fragment used for AI binder generation; the full-length sequence is preserved for reference.
+        </p>
+    </div>
 </div>
-{% endif %}
 
 {% if target_pdb %}
 <div class="card">
-    <h2>Target Structure (PDB)</h2>
-    <div id="target-viewer" style="position:relative; width:100%; height:450px; border:1px solid #ddd; border-radius:8px; background:#fafafa; overflow:hidden;"></div>
-    <p style="font-size:.82rem; color:#888; margin-top:.6rem;">
-        PDB file:
-        <a href="#" onclick="confirmTargetDownload();return false;" style="font-family:monospace; text-decoration:underline; cursor:pointer;">{{ target_pdb }}</a>
-        · target structure used for binder design (click to download)
-    </p>
-</div>
-
-<script>
-(function(){
-    var viewer=$3Dmol.createViewer(document.getElementById('target-viewer'),{backgroundColor:'white'});
-    fetch('/static/target_pdb_files/'+"{{ target_pdb }}")
-      .then(r=>{if(!r.ok)throw 0;return r.text();})
-      .then(function(t){
-          viewer.addModel(t,'pdb');
-          viewer.setStyle({},{cartoon:{color:'#16a085'}});
-          viewer.zoomTo();viewer.render();
-      })
-      .catch(function(){
-          document.getElementById('target-viewer').innerHTML='<div style="padding:3rem;text-align:center;color:#999;">PDB file not found</div>';
-      });
-})();
-</script>
-
-<div id="t-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.45); z-index:9999; align-items:center; justify-content:center;">
-    <div style="background:white; border-radius:10px; padding:1.5rem 1.8rem; width:90%; max-width:430px; box-shadow:0 10px 40px rgba(0,0,0,.25);">
-        <h3 style="font-size:1.05rem; color:#2c3e50; margin-bottom:.6rem;">Download Target PDB File</h3>
-        <p style="font-size:.9rem; color:#666; word-break:break-all;">Do you want to download the file<br><span style="font-family:monospace; color:#16a085; font-size:.86rem;">{{ target_pdb }}</span> ?</p>
-        <div style="display:flex; justify-content:flex-end; gap:.7rem; margin-top:1.3rem;">
-            <button type="button" onclick="document.getElementById('t-modal').style.display='none'" style="padding:.5rem 1.2rem; border:1px solid #ccc; background:white; border-radius:6px; cursor:pointer; font-size:.9rem;">Cancel</button>
-            <button type="button" id="t-ok" style="padding:.5rem 1.2rem; background:#16a085; color:white; border:none; border-radius:6px; cursor:pointer; font-size:.9rem;">Confirm Download</button>
+    <div class="viewer-toolbar">
+        <div>
+            <h2 style="margin-bottom:0;">Target Structure &amp; Design Hotspots</h2>
+            <span class="sub mono">{{ target_pdb }}</span>
+        </div>
+        <div style="display:flex;gap:.35rem;flex-wrap:wrap;">
+            <button type="button" class="btn ghost sm" id="tv-spin-btn" onclick="tvToggleSpin()">Spin</button>
+            <button type="button" class="btn ghost sm" id="tv-surf-btn" onclick="tvToggleSurface()">Surface</button>
+            <button type="button" class="btn ghost sm" id="tv-theme-btn" onclick="tvToggleTheme()">Light BG</button>
+            <button type="button" class="btn ghost sm" onclick="tvReset()">Reset View</button>
         </div>
     </div>
+    <div id="target-viewer" class="viewer"></div>
+    {% if hot %}
+    <div style="display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;margin-top:.7rem;">
+        <span class="small muted" style="font-weight:600;margin-right:.2rem;">Hotspots (click to focus):</span>
+        {% for idx in range(hot|length) %}
+        <button type="button" class="btn ghost sm mono" onclick="tvFocusHotspot({{ hot[idx] }})">
+            {{ hot_design[idx] }}{% if hot_full %} ({{ hot_full[idx] }}){% endif %}
+        </button>
+        {% endfor %}
+    </div>
+    {% endif %}
+    <div class="legend">
+        <span><i style="background:#94a3b8"></i>Target protein</span>
+        {% if hot %}<span><i style="background:#f43f5e"></i>RFdiffusion hotspots &mdash; design construct {{ hot_design|join(', ') }}{% if hot_full %} (full-length {{ hot_full|join(', ') }}){% endif %}</span>{% endif %}
+    </div>
 </div>
+
 <script>
 (function(){
-    var modal=document.getElementById('t-modal');
-    window.confirmTargetDownload=function(){ modal.style.display='flex'; };
-    modal.addEventListener('click',function(e){ if(e.target===modal) modal.style.display='none'; });
-    document.getElementById('t-ok').onclick=function(){
-        var a=document.createElement('a');
-        a.href='/static/target_pdb_files/'+"{{ target_pdb }}";
-        a.download="{{ target_pdb }}";
-        document.body.appendChild(a); a.click(); a.remove();
-        modal.style.display='none';
+    var box = document.getElementById('target-viewer');
+    var hotspots = {{ hot|tojson }};
+    var chain = {{ hot_chain|tojson }};
+    var pdbText = null, viewer = null, spinning = false, showSurface = false, darkBg = true;
+
+    function bgHex(){ return darkBg ? '#0b1222' : '#f8fafc'; }
+    function paint(){
+        if (!pdbText) return;
+        box.innerHTML = '';
+        viewer = $3Dmol.createViewer(box, {backgroundColor: bgHex()});
+        viewer.addModel(pdbText, 'pdb');
+        viewer.setStyle({}, {cartoon:{color: darkBg ? '#94a3b8' : '#cbd5e1'}});
+        if (showSurface) {
+            viewer.addSurface($3Dmol.SurfaceType.VDW, {opacity:0.28, color:'#e2e8f0'}, {});
+        }
+        if (hotspots.length) {
+            viewer.setStyle({resi: hotspots, chain: chain}, {cartoon:{color:'#f43f5e'}, stick:{color:'#f43f5e', radius:0.24}});
+            hotspots.forEach(function(r){
+                viewer.addSphere({center:{resi:r, chain:chain}, radius:1.15, color:'#f43f5e', opacity:0.85});
+            });
+        }
+        viewer.zoomTo();
+        if (spinning) viewer.spin('y', 0.6);
+        viewer.render();
+    }
+
+    fetch('/static/target_pdb_files/' + "{{ target_pdb }}")
+      .then(function(r){ if(!r.ok) throw 0; return r.text(); })
+      .then(function(t){ pdbText = t; paint(); })
+      .catch(function(){
+          box.innerHTML = '<div style="padding:4rem;text-align:center;color:#94a3b8;">Structure file not available</div>';
+      });
+
+    window.tvToggleSpin = function(){
+        spinning = !spinning;
+        document.getElementById('tv-spin-btn').classList.toggle('on', spinning);
+        if (viewer) viewer.spin(spinning ? 'y' : false, 0.6);
+    };
+    window.tvToggleSurface = function(){
+        showSurface = !showSurface;
+        document.getElementById('tv-surf-btn').classList.toggle('on', showSurface);
+        paint();
+    };
+    window.tvToggleTheme = function(){
+        darkBg = !darkBg;
+        var btn = document.getElementById('tv-theme-btn');
+        btn.textContent = darkBg ? 'Light BG' : 'Dark BG';
+        btn.classList.toggle('on', !darkBg);
+        box.classList.toggle('light', !darkBg);
+        paint();
+    };
+    window.tvReset = function(){
+        if (viewer) { viewer.zoomTo(); viewer.render(); }
+    };
+    window.tvFocusHotspot = function(resi){
+        if (viewer) {
+            viewer.zoomTo({resi: resi, chain: chain}, 600);
+            viewer.render();
+        }
     };
 })();
 </script>
 {% endif %}
 
-<p><a href="/species/{{ p.Species_ID }}">&larr; Back to species detail</a></p>
+<div class="grid-2">
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Design Construct Sequence</h2>
+                <span class="sub">{{ p.AA_Length }} aa{% if p.Design_Region %} · full-length residues {{ p.Design_Region }}{% endif %}</span>
+            </div>
+            <button class="btn ghost sm" onclick="copyText('seq-design', this)">Copy</button>
+        </div>
+        <div id="seq-design" class="seq-box" data-copy="{{ p.Protein_Sequence }}">{{ p.Protein_Sequence|seq_html }}</div>
+    </div>
+
+    {% if p.Full_Sequence %}
+    <div class="card">
+        <div class="card-head">
+            <div>
+                <h2>Full-Length Precursor Sequence</h2>
+                <span class="sub">{{ p.Full_Length }} aa{% if region %} · construct {{ p.Design_Region }} highlighted{% endif %}</span>
+            </div>
+            <button class="btn ghost sm" onclick="copyText('seq-full', this)">Copy</button>
+        </div>
+        <div id="seq-full" class="seq-box" data-copy="{{ p.Full_Sequence }}">{{ p.Full_Sequence|seq_html(region[0] if region else None, region[1] if region else None) }}</div>
+        {% if region %}
+        <div class="seq-legend"><span class="sw"></span>Mature construct region used for binder design</div>
+        {% endif %}
+    </div>
+    {% endif %}
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <h2>Designed Binders ({{ binders|length }})</h2>
+        <span class="sub">{{ binders|selectattr('Qualified')|list|length }} passed the dG &lt; 0 screen</span>
+    </div>
+    {% if binders %}
+    <div class="table-wrap">
+        <table class="sortable">
+            <thead><tr>
+                <th>Binder</th><th>Sequence</th><th class="num">Length</th>
+                <th class="num">dG (REU)</th><th class="num">pLDDT</th><th class="num">PAE</th>
+                <th class="num">dSASA (Å²)</th><th class="nosort">MD</th><th>Status</th>
+            </tr></thead>
+            <tbody>
+                {% for b in binders %}
+                <tr>
+                    <td><a href="/binders/{{ b.Binder_ID }}" class="mono"><strong>{{ b.Binder_ID }}</strong></a></td>
+                    <td class="mono small" style="max-width:280px;word-break:break-all;">{{ b.Binder_Sequence }}</td>
+                    <td class="num">{{ b.Length }}</td>
+                    <td class="num" data-sort="{{ b.Raw_Score if b.Raw_Score is not none else '' }}">
+                        {% if b.Raw_Score is not none %}
+                        <span class="badge {% if b.Qualified %}badge-green{% else %}badge-red{% endif %}">{{ "%.2f"|format(b.Raw_Score) }}</span>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                    <td class="num">{{ "%.1f"|format(b.pLDDT_binder) if b.pLDDT_binder is not none else '–' }}</td>
+                    <td class="num">{{ "%.2f"|format(b.PAE_interaction) if b.PAE_interaction is not none else '–' }}</td>
+                    <td class="num">{{ "%.0f"|format(b.dSASA_int) if b.dSASA_int is not none else '–' }}</td>
+                    <td>
+                        {% if b.Binder_ID in md_ids %}
+                        <a href="/md/{{ b.Species_ID }}/{{ b.Binder_ID }}" class="badge badge-md">8 plots</a>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                    <td>{% if b.Qualified %}<span class="badge badge-green">pass</span>
+                        {% elif b.Raw_Score is none %}<span class="badge badge-orange">not scored</span>
+                        {% else %}<span class="badge badge-orange">failed</span>{% endif %}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">No binders designed for this target yet.</div>
+    {% endif %}
+</div>
+
+<p class="sub">
+    <a href="/species/{{ p.Species_ID }}">&larr; {{ p.Scientific_Name }}</a> &nbsp;·&nbsp;
+    <a href="/proteins">&larr; All targets</a>
+</p>
+
+{% if p.Full_Length %}
+<script>
+(function(){
+    var svg = document.getElementById('seq-arch-svg');
+    var tip = document.getElementById('global-tip');
+    var fullLen = {{ p.Full_Length|int }};
+    var spLen = {{ p.SignalP_SPLen or 0 }};
+    var reg = {{ region|tojson }};
+    var hotFull = {{ hot_full|tojson }};
+    var hotDesign = {{ hot_design|tojson }};
+
+    var W = 920, padL = 36, padR = 36, trackW = W - padL - padR, yTrack = 56;
+    function sx(pos){ return padL + ((pos - 1) / Math.max(1, fullLen - 1)) * trackW; }
+    function sw(a, b){ return Math.max(4, ((b - a + 1) / fullLen) * trackW); }
+
+    var out = [];
+    // Axis ticks
+    var step = fullLen > 500 ? 100 : (fullLen > 200 ? 50 : 25);
+    out.push('<line x1="'+padL+'" y1="'+(yTrack+30)+'" x2="'+(W-padR)+'" y2="'+(yTrack+30)+'" stroke="#cbd5e1" stroke-width="1"/>');
+    for (var pos = 1; pos <= fullLen; pos += step) {
+        var x = sx(pos);
+        out.push('<line x1="'+x+'" y1="'+(yTrack+26)+'" x2="'+x+'" y2="'+(yTrack+34)+'" stroke="#94a3b8" stroke-width="1"/>');
+        out.push('<text x="'+x+'" y="'+(yTrack+46)+'" text-anchor="middle" font-size="10" fill="#64748b" font-family="var(--font-mono)">'+pos+'</text>');
+    }
+    out.push('<text x="'+sx(fullLen)+'" y="'+(yTrack+46)+'" text-anchor="middle" font-size="10" fill="#64748b" font-family="var(--font-mono)">'+fullLen+' aa</text>');
+
+    // Full-length backbone
+    out.push('<rect x="'+padL+'" y="'+yTrack+'" width="'+trackW+'" height="16" rx="8" fill="#e2e8f0"/>');
+
+    // Design construct
+    if (reg && reg.length === 2) {
+        var dx = sx(reg[0]), dw = sw(reg[0], reg[1]);
+        out.push('<rect x="'+dx+'" y="'+(yTrack-2)+'" width="'+dw+'" height="20" rx="7" fill="url(#tealGrad)" opacity="0.92"/>');
+        out.push('<text x="'+(dx+dw/2)+'" y="'+(yTrack+11.5)+'" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Design Construct ('+reg[0]+'–'+reg[1]+')</text>');
+    }
+
+    // Signal peptide
+    if (spLen > 0) {
+        var spw = sw(1, spLen);
+        out.push('<rect x="'+padL+'" y="'+(yTrack-2)+'" width="'+spw+'" height="20" rx="6" fill="#f59e0b"/>');
+        out.push('<text x="'+(padL+spw/2)+'" y="'+(yTrack-9)+'" text-anchor="middle" font-size="9.5" font-weight="700" fill="#b45309">SP 1–'+spLen+'</text>');
+    }
+
+    // Hotspots
+    var hs = hotFull.length ? hotFull : hotDesign;
+    hs.forEach(function(pos, i){
+        var hx = sx(pos);
+        var dPos = hotDesign[i] || pos;
+        out.push('<line x1="'+hx+'" y1="'+(yTrack-18)+'" x2="'+hx+'" y2="'+(yTrack+18)+'" stroke="#e11d48" stroke-width="2"/>');
+        out.push('<circle cx="'+hx+'" cy="'+(yTrack-21)+'" r="5.5" fill="#e11d48" stroke="#fff" stroke-width="1.5" style="cursor:pointer" data-hpos="'+pos+'" data-dpos="'+dPos+'"/>');
+    });
+
+    svg.innerHTML = '<defs><linearGradient id="tealGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#0d9488"/><stop offset="100%" stop-color="#2563eb"/></linearGradient></defs>' + out.join('');
+
+    svg.querySelectorAll('circle[data-hpos]').forEach(function(c){
+        c.addEventListener('mouseenter', function(){
+            tip.innerHTML = '<div class="t-id">Hotspot Residue</div>'
+                + '<div class="t-row"><span>Full-length pos</span><b>'+c.getAttribute('data-hpos')+'</b></div>'
+                + '<div class="t-row"><span>Design construct pos</span><b>'+c.getAttribute('data-dpos')+'</b></div>';
+            tip.style.display = 'block';
+        });
+        c.addEventListener('mousemove', function(e){
+            tip.style.left = (e.clientX + 12) + 'px'; tip.style.top = (e.clientY - 12) + 'px';
+        });
+        c.addEventListener('mouseleave', function(){ tip.style.display = 'none'; });
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

@@ -1,63 +1,125 @@
 {% extends "base.html" %}
-{% block title %}{{ sp.Scientific_Name }}{% endblock %}
+{% block title %}{{ sp.Scientific_Name }} · {{ sp.Species_ID }}{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+    <a href="/">Home</a><span class="sep">/</span>
+    <a href="/species">Species</a><span class="sep">/</span>
+    <span>{{ sp.Species_ID }}</span>
+</div>
+{% endblock %}
 {% block content %}
-<h1>{{ sp.Scientific_Name }} <small style="font-size:.6em; color:#888;">({{ sp.Species_ID }})</small></h1>
-<div class="card">
-    <h2>Species Information</h2>
-    <div class="detail-grid">
-        <div class="detail-label">ID</div><div>{{ sp.Species_ID }}</div>
-        <div class="detail-label">Scientific Name</div><div><em>{{ sp.Scientific_Name }}</em></div>
-        <div class="detail-label">Chinese Name</div><div>{{ sp.Chinese_Name }}</div>
-        <div class="detail-label">Taxonomy ID</div><div>{{ sp.Taxonomy_ID }}</div>
-        <div class="detail-label">Genome Accession</div><div>{{ sp.Genome_Accession }}</div>
-        <div class="detail-label">Proteome Source</div><div>{{ sp.Proteome_Source }}</div>
-        <div class="detail-label">Research Focus</div><div>{{ sp.Notes }}</div>
+<div class="page-head">
+    <div>
+        <h1><em>{{ sp.Scientific_Name }}</em> <span class="sub" style="font-weight:500;">{{ sp.Chinese_Name }}</span></h1>
+    </div>
+    <div class="chips">
+        <span class="chip"><b class="mono">{{ sp.Species_ID }}</b></span>
+        <span class="chip">Targets <b>{{ proteins|length }}</b></span>
+        <span class="chip">Binders <b>{{ binders|length }}</b></span>
+        <span class="chip">Qualified <b>{{ binders|selectattr('Qualified')|list|length }}</b></span>
+        <span class="chip">With MD <b>{{ md_ids|length }}</b></span>
     </div>
 </div>
+
 <div class="card">
-    <h2>Target Proteins ({{ proteins|length }})</h2>
+    <h2>Strain Profile</h2>
+    <div class="detail-grid">
+        <div class="detail-label">Species ID</div><div class="mono"><strong>{{ sp.Species_ID }}</strong></div>
+        <div class="detail-label">Scientific Name</div><div><em>{{ sp.Scientific_Name }}</em></div>
+        <div class="detail-label">Chinese Name</div><div>{{ sp.Chinese_Name }}</div>
+        <div class="detail-label">Taxonomy ID</div><div class="mono">{{ sp.Taxonomy_ID or '–' }}</div>
+        <div class="detail-label">Genome Accession</div><div class="mono">{{ sp.Genome_Accession or '–' }}</div>
+        <div class="detail-label">Proteome Source</div><div>{{ sp.Proteome_Source or '–' }}</div>
+        <div class="detail-label">Research Focus</div><div>{{ sp.Notes or '–' }}</div>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <h2>Target Proteins ({{ proteins|length }})</h2>
+    </div>
     {% if proteins %}
-    <table>
-        <thead><tr><th>Protein ID</th><th>Accession (ID)</th><th>Full / Design (aa)</th><th>Localization</th><th>Hotspots</th></tr></thead>
+    <div class="table-wrap"><table class="sortable">
+        <thead><tr>
+            <th>Protein ID</th><th>Accession</th><th>Type</th><th>Specificity</th>
+            <th class="num">Full / Design (aa)</th><th>Localization</th><th>DeepTMHMM</th><th>Hotspots</th>
+        </tr></thead>
         <tbody>
             {% for p in proteins %}
             <tr>
-                <td><a href="/proteins/{{ p.Protein_ID }}"><strong>{{ p.Protein_ID }}</strong></a></td>
-                <td style="font-family:monospace;font-size:.82rem;">{{ p.ID_Accession }}</td>
-                <td>{{ p.Full_Length }} / {{ p.AA_Length }}</td>
+                <td><a href="/proteins/{{ p.Protein_ID }}" class="mono"><strong>{{ p.Protein_ID }}</strong></a></td>
+                <td class="mono small">{{ p.ID_Accession or '–' }}</td>
+                <td><span class="badge {% if p.ptype == 'Secreted' %}badge-green{% elif p.ptype == 'Lipoprotein' %}badge-orange{% elif p.ptype == 'Beta-barrel' %}badge-teal{% elif p.ptype == 'Transmembrane' %}badge-indigo{% else %}badge-grey{% endif %}">{{ p.ptype }}</span></td>
                 <td>
-                    {% if p.DeepLocPro_Location == 'Extracellular' %}<span style="color:#2e7d32;font-weight:600;">Extracellular</span>{% else %}<span style="color:#1565c0;font-weight:600;">Cytoplasmic membrane</span>{% endif %}
-                    <small style="color:#888;">({{ p.DeepTMHMM_Type }})</small>
+                    {% if p.spec %}<span class="badge {{ p.spec.tier_cls }}" title="{{ p.spec.raw }}">{{ p.spec.tier_en }}</span>
+                    {% else %}<span class="sub">–</span>{% endif %}
                 </td>
-                <td style="font-size:.78rem;font-family:monospace;">{{ p.Notes or '-' }}</td>
+                <td class="num" data-sort="{{ p.AA_Length or 0 }}">{{ p.Full_Length }} <span class="sub">/ {{ p.AA_Length }}</span></td>
+                <td>
+                    {% if p.DeepLocPro_Location == 'Extracellular' %}
+                        <span class="badge badge-green">Extracellular</span>
+                    {% elif p.DeepLocPro_Location %}
+                        <span class="badge badge-blue">{{ p.DeepLocPro_Location }}</span>
+                    {% else %}<span class="badge badge-grey">N/A</span>{% endif %}
+                    {% if p.DeepLocPro_ExtProb is not none %}<span class="sub mono">P={{ '%.2f'|format(p.DeepLocPro_ExtProb) }}</span>{% endif %}
+                </td>
+                <td>
+                    {% if p.DeepTMHMM_Type in ('TM', 'SP+TM', 'beta') %}
+                    <span class="badge badge-orange">{{ p.DeepTMHMM_Type }}</span>
+                    {% elif p.DeepTMHMM_Type %}<span class="badge badge-green">{{ p.DeepTMHMM_Type }}</span>
+                    {% else %}<span class="sub">–</span>{% endif %}
+                </td>
+                <td class="mono small">{{ p.Hotspots_Design or p.Notes or '–' }}</td>
             </tr>
             {% endfor %}
         </tbody>
-    </table>
-    {% else %}<div class="empty-state"><p>No target proteins</p></div>{% endif %}
+    </table></div>
+    {% else %}<div class="empty-state">No target proteins curated for this strain yet.</div>{% endif %}
 </div>
+
 <div class="card">
-    <h2>Binders ({{ binders|length }})</h2>
+    <div class="card-head">
+        <h2>Designed Binders ({{ binders|length }})</h2>
+        {% if md_ids %}<a href="/md/{{ sp.Species_ID }}" class="btn ghost sm">View MD Analysis &rarr;</a>{% endif %}
+    </div>
     {% if binders %}
-    <table>
-        <thead><tr><th>Binder ID</th><th>Sequence</th><th>Length</th><th>Score</th><th>Structure File</th></tr></thead>
+    <div class="table-wrap"><table class="sortable">
+        <thead><tr>
+            <th>Binder ID</th><th>Target</th><th>Sequence</th><th class="num">Length</th>
+            <th class="num">dG (REU)</th><th class="num">pLDDT</th><th class="num">PAE</th>
+            <th class="num">dSASA</th><th class="nosort">MD</th><th>Status</th>
+        </tr></thead>
         <tbody>
             {% for b in binders %}
             <tr>
-                <td><a href="/binders/{{ b.Binder_ID }}"><strong>{{ b.Binder_ID }}</strong></a></td>
-                <td style="font-family:monospace; font-size:.83rem;">{{ b.Binder_Sequence }}</td>
-                <td>{{ b.Length or '-' }}</td>
-                <td>
-                    {% if b.Raw_Score %}
-                    <span class="badge {% if b.Raw_Score < -6 %}badge-green{% elif b.Raw_Score < -4 %}badge-blue{% else %}badge-orange{% endif %}">
-                        {{ "%.2f"|format(b.Raw_Score) }}
-                    </span>{% else %}-{% endif %}
+                <td><a href="/binders/{{ b.Binder_ID }}" class="mono"><strong>{{ b.Binder_ID }}</strong></a></td>
+                <td>{% if b.Protein_ID %}<a href="/proteins/{{ b.Protein_ID }}" class="mono small">{{ b.Protein_ID }}</a>{% else %}–{% endif %}</td>
+                <td class="mono small" style="max-width:240px;word-break:break-all;">{{ b.Binder_Sequence }}</td>
+                <td class="num">{{ b.Length or '–' }}</td>
+                <td class="num" data-sort="{{ b.Raw_Score if b.Raw_Score is not none else '' }}">
+                    {% if b.Raw_Score is not none %}
+                    <span class="badge {% if b.Qualified %}badge-green{% else %}badge-red{% endif %}">{{ "%.2f"|format(b.Raw_Score) }}</span>
+                    {% else %}<span class="sub">–</span>{% endif %}
                 </td>
-                <td style="font-size:.82rem;">{{ b.Structure_File or '-' }}</td>
+                <td class="num">{{ "%.1f"|format(b.pLDDT_binder) if b.pLDDT_binder is not none else '–' }}</td>
+                <td class="num">{{ "%.2f"|format(b.PAE_interaction) if b.PAE_interaction is not none else '–' }}</td>
+                <td class="num">{{ "%.0f"|format(b.dSASA_int) if b.dSASA_int is not none else '–' }}</td>
+                <td>
+                    {% if b.Binder_ID in md_ids %}
+                    <a href="/md/{{ sp.Species_ID }}/{{ b.Binder_ID }}" class="badge badge-md">8 plots</a>
+                    {% else %}<span class="sub">–</span>{% endif %}
+                </td>
+                <td>
+                    {% if b.Qualified %}<span class="badge badge-green">pass</span>
+                    {% elif b.Raw_Score is none %}<span class="badge badge-orange">not scored</span>
+                    {% else %}<span class="badge badge-orange">failed</span>{% endif %}
+                </td>
             </tr>
             {% endfor %}
         </tbody>
-    </table>
-    {% else %}<div class="empty-state"><p>No binders</p></div>{% endif %}
+    </table></div>
+    {% else %}<div class="empty-state">No designed binders for this strain yet.</div>{% endif %}
 </div>
+
+<p class="sub"><a href="/species">&larr; Back to all bacterial strains</a></p>
 {% endblock %}

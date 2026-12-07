@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+    <a href="/">Home</a><span class="sep">/</span>
+    <a href="/md">MD Analysis</a><span class="sep">/</span>
+    <span>{{ sp.Species_ID }}</span>
+</div>
+{% endblock %}
+{% block title %}MD · {{ sp.Scientific_Name }}{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <h1>MD Analysis · <em>{{ sp.Scientific_Name }}</em></h1>
+        <div class="sub">{{ sp.Chinese_Name }} ({{ sp.Species_ID }}) · {{ with_md }} of {{ items|length }} binder(s) have GROMACS trajectory plots</div>
+    </div>
+    <div style="display:flex;gap:.45rem;">
+        <a href="/species/{{ sp.Species_ID }}" class="btn ghost sm">Species Detail</a>
+        <a href="/md" class="btn ghost sm">&larr; All MD Species</a>
+    </div>
+</div>
+
+<div class="card">
+    <div class="card-head">
+        <h2>Binders for {{ sp.Species_ID }}</h2>
+        <span class="sub">Select a validated binder to inspect its 8 GROMACS analysis plots</span>
+    </div>
+    {% if items %}
+    <div class="table-wrap">
+        <table class="sortable">
+            <thead><tr>
+                <th>Binder</th><th>Target</th><th class="num">dG<sub>separated</sub> (REU)</th>
+                <th class="num">pLDDT</th><th class="num">PAE</th>
+                <th>Status</th><th class="num">Plots</th><th class="nosort">Action</th>
+            </tr></thead>
+            <tbody>
+            {% for it in items %}
+                <tr>
+                    <td><a href="/binders/{{ it.b.Binder_ID }}" class="mono"><strong>{{ it.b.Binder_ID }}</strong></a></td>
+                    <td>{% if it.b.Protein_ID %}<a href="/proteins/{{ it.b.Protein_ID }}" class="mono small">{{ it.b.Protein_ID }}</a>{% else %}–{% endif %}</td>
+                    <td class="num" data-sort="{{ it.b.Raw_Score if it.b.Raw_Score is not none else '' }}">
+                        {% if it.b.Raw_Score is not none %}
+                        <span class="badge {% if it.b.Qualified %}badge-green{% else %}badge-red{% endif %}">{{ "%.2f"|format(it.b.Raw_Score) }}</span>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                    <td class="num">{{ "%.1f"|format(it.b.pLDDT_binder) if it.b.pLDDT_binder is not none else '–' }}</td>
+                    <td class="num">{{ "%.2f"|format(it.b.PAE_interaction) if it.b.PAE_interaction is not none else '–' }}</td>
+                    <td>
+                        {% if it.b.Qualified %}<span class="badge badge-green">pass</span>
+                        {% else %}<span class="badge badge-orange">not screened</span>{% endif %}
+                    </td>
+                    <td class="num">
+                        {% if it.has_md %}<span class="badge badge-md">{{ it.count }} figures</span>
+                        {% else %}<span class="sub">no MD yet</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if it.has_md %}
+                        <a href="/md/{{ sp.Species_ID }}/{{ it.b.Binder_ID }}" class="btn sm">View Plots &rarr;</a>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">No binders found for this species.</div>
+    {% endif %}
+</div>
+{% endblock %}

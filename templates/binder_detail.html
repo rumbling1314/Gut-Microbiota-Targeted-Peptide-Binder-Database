@@ -1,104 +1,341 @@
 {% extends "base.html" %}
-{% block title %}{{ b.Binder_ID }}{% endblock %}
+{% block title %}{{ b.Binder_ID }} · Gut Microbiota Peptide Design DB{% endblock %}
+{% block breadcrumb %}
+<div class="breadcrumb">
+    <a href="/">Home</a><span class="sep">/</span>
+    <a href="/binders">Binders</a><span class="sep">/</span>
+    <a href="/species/{{ b.Species_ID }}">{{ b.Species_ID }}</a><span class="sep">/</span>
+    <span>{{ b.Binder_ID }}</span>
+</div>
+{% endblock %}
 {% block content %}
-<h1>{{ b.Binder_ID }}</h1>
+<div class="page-head">
+    <div>
+        <h1>{{ b.Binder_ID }}
+            {% if b.Qualified %}<span class="badge badge-green" style="vertical-align:middle;margin-left:.35rem;">Passed dG &lt; 0</span>
+            {% elif b.Raw_Score is none %}<span class="badge badge-orange" style="vertical-align:middle;margin-left:.35rem;">Not scored</span>
+            {% else %}<span class="badge badge-red" style="vertical-align:middle;margin-left:.35rem;">Failed screen</span>{% endif %}
+        </h1>
+        <div class="sub">
+            <a href="/species/{{ b.Species_ID }}"><em>{{ b.Scientific_Name }}</em></a> ({{ b.Chinese_Name }})
+            {% if b.Protein_ID %} · Target <a href="/proteins/{{ b.Protein_ID }}" class="mono"><b>{{ b.Protein_ID }}</b></a>{% endif %}
+            {% if b.ID_Accession %} <span class="mono">({{ b.ID_Accession }})</span>{% endif %}
+        </div>
+    </div>
+    <div style="display:flex;gap:.45rem;flex-wrap:wrap;">
+        {% if prev_b %}<a class="btn ghost sm" href="/binders/{{ prev_b.Binder_ID }}">&lsaquo; Prev</a>{% endif %}
+        {% if next_b %}<a class="btn ghost sm" href="/binders/{{ next_b.Binder_ID }}">Next &rsaquo;</a>{% endif %}
+        {% if b.Protein_ID %}<a class="btn ghost sm" href="/proteins/{{ b.Protein_ID }}">Target Page</a>{% endif %}
+        {% if has_md %}<a class="btn sm" href="{{ md_url }}">View 8 MD Plots &rarr;</a>{% endif %}
+    </div>
+</div>
 
-<div class="card">
-    <h2>Binder Information</h2>
-    <div class="detail-grid">
-        <div class="detail-label">Binder ID</div><div>{{ b.Binder_ID }}</div>
-        <div class="detail-label">Target Protein</div><div><a href="/species/{{ b.Species_ID }}"><em>{{ b.Scientific_Name }}</em> ({{ b.Chinese_Name }})</a></div>
-        <div class="detail-label">Sequence</div><div class="seq-box" style="display:inline-block;">{{ b.Binder_Sequence }}</div>
-        <div class="detail-label">Length</div><div>{{ b.Length or '-' }} aa</div>
-        <div class="detail-label">Sequence File</div><div>{{ b.Sequence_File or '-' }}</div>
-        <div class="detail-label">Structure File (PDB)</div>
-        <div>
-            {% if b.Structure_File %}
-            <a href="#" onclick="confirmDownload('{{ b.Structure_File }}');return false;"
-               style="font-family:monospace; text-decoration:underline; cursor:pointer;" title="Click to download the PDB file">
-               <strong>{{ b.Structure_File }}</strong>
-            </a>
-            <small style="color:#888;">(click to download)</small>
-            {% else %}-{% endif %}
+{% if siblings|length > 1 %}
+<div class="card tight">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:.6rem;flex-wrap:wrap;margin-bottom:.5rem;">
+        <span class="small muted" style="font-weight:600;">Siblings designed for {{ b.Protein_ID or 'this target' }} ({{ siblings|length }})</span>
+        <span class="small muted">Green = dG &lt; 0 · Orange = other</span>
+    </div>
+    <div class="sib-strip">
+        {% for s in siblings %}
+        <a href="/binders/{{ s.Binder_ID }}"
+           class="{{ 'ok' if s.Qualified else 'no' }}{{ ' cur' if s.Binder_ID == b.Binder_ID }}"
+           title="{{ s.Binder_ID }}{% if s.Raw_Score is not none %} · dG {{ '%.2f'|format(s.Raw_Score) }}{% endif %}">{{ s.Binder_ID.split('-')[-1] }}{% if s.Raw_Score is not none %} ({{ '%.1f'|format(s.Raw_Score) }}){% endif %}</a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<div class="stats-grid" style="grid-template-columns:repeat(auto-fit,minmax(145px,1fr));">
+    <div class="stat-card c4">
+        <div class="stat-number" style="font-size:1.5rem;">{{ "%.2f"|format(b.Raw_Score) if b.Raw_Score is not none else '–' }}</div>
+        <div class="stat-label">dG<sub>separated</sub> (REU)</div>
+        <div class="stat-sub">Interface binding energy</div>
+    </div>
+    <div class="stat-card c1">
+        <div class="stat-number" style="font-size:1.5rem;">{{ "%.1f"|format(b.pLDDT_binder) if b.pLDDT_binder is not none else '–' }}</div>
+        <div class="stat-label">Binder pLDDT</div>
+        <div class="stat-sub">AF2 local confidence</div>
+    </div>
+    <div class="stat-card c2">
+        <div class="stat-number" style="font-size:1.5rem;">{{ "%.2f"|format(b.PAE_interaction) if b.PAE_interaction is not none else '–' }}</div>
+        <div class="stat-label">Interface PAE</div>
+        <div class="stat-sub">Lower = more confident</div>
+    </div>
+    <div class="stat-card c5">
+        <div class="stat-number" style="font-size:1.5rem;">{{ "%.0f"|format(b.dSASA_int) if b.dSASA_int is not none else '–' }}</div>
+        <div class="stat-label">dSASA<sub>int</sub> (Å²)</div>
+        <div class="stat-sub">Buried interface area</div>
+    </div>
+    <div class="stat-card c3">
+        <div class="stat-number" style="font-size:1.5rem;">{{ b.hbonds_int if b.hbonds_int is not none else '–' }}</div>
+        <div class="stat-label">Interface H-bonds</div>
+        <div class="stat-sub">Length {{ b.Length or '–' }} aa</div>
+    </div>
+</div>
+
+<div class="grid-12">
+    {% if b.Structure_File %}
+    <div class="card">
+        <div class="viewer-toolbar">
+            <div>
+                <h2 style="margin-bottom:0;">3D Complex Structure</h2>
+                <span class="sub mono">{{ b.Structure_File }}</span>
+            </div>
+            <div style="display:flex;gap:.35rem;flex-wrap:wrap;">
+                <button type="button" class="btn ghost sm" id="bv-spin-btn" onclick="bvToggleSpin()">Spin</button>
+                <button type="button" class="btn ghost sm" id="bv-color-btn" onclick="bvToggleColor()">pLDDT Color</button>
+                <button type="button" class="btn ghost sm" id="bv-surf-btn" onclick="bvToggleSurface()">Target Surface</button>
+                <button type="button" class="btn ghost sm" id="bv-theme-btn" onclick="bvToggleTheme()">Light BG</button>
+                <button type="button" class="btn ghost sm" onclick="bvReset()">Reset</button>
+                <button type="button" class="btn sm" onclick="confirmDownload('{{ b.Structure_File }}')">Download PDB</button>
+            </div>
+        </div>
+        <div id="pdb-viewer" class="viewer"></div>
+        <div class="legend" id="bv-legend-chain">
+            <span><i style="background:#38bdf8"></i>Designed Binder (Chain A)</span>
+            <span><i style="background:#fb7185"></i>Target Protein (Chain B)</span>
+            <span class="sub" style="margin-left:auto;">Drag to rotate · Scroll to zoom</span>
+        </div>
+        <div class="legend" id="bv-legend-plddt" style="display:none;">
+            <span><i style="background:#0053d6"></i>Very high (&gt;90)</span>
+            <span><i style="background:#65cbf3"></i>Confident (70–90)</span>
+            <span><i style="background:#ffdb13"></i>Low (50–70)</span>
+            <span><i style="background:#ff7d45"></i>Very low (&lt;50)</span>
+            <span class="sub" style="margin-left:auto;">Colored by B-factor (pLDDT)</span>
+        </div>
+    </div>
+    {% endif %}
+
+    <div>
+        <div class="card">
+            <h2>Rosetta Interface Energy</h2>
+            {% if b.Raw_Score is not none %}
+            <div class="detail-grid" style="grid-template-columns:190px 1fr;">
+                <div class="detail-label">dG_separated</div>
+                <div><span class="badge {% if b.Raw_Score < -6 %}badge-green{% elif b.Raw_Score < 0 %}badge-blue{% else %}badge-red{% endif %}">{{ "%.3f"|format(b.Raw_Score) }} REU</span></div>
+                <div class="detail-label">dG_sep / dSASA × 100</div><div class="mono small">{{ "%.3f"|format(b.dG_sep_norm) if b.dG_sep_norm is not none else "–" }}</div>
+                <div class="detail-label">dSASA_int</div><div class="mono small">{{ "%.2f"|format(b.dSASA_int) if b.dSASA_int is not none else "–" }} Å²</div>
+                <div class="detail-label">complex_normalized</div><div class="mono small">{{ "%.3f"|format(b.complex_norm) if b.complex_norm is not none else "–" }}</div>
+                <div class="detail-label">total_score</div><div class="mono small">{{ "%.2f"|format(b.total_score) if b.total_score is not none else "–" }}</div>
+                <div class="detail-label">Interface H-bonds</div><div class="mono small">{{ b.hbonds_int }}</div>
+                <div class="detail-label">packstat</div>
+                <div>
+                    <div class="gauge-head" style="margin-bottom:.15rem;"><span class="mono small"><b>{{ "%.3f"|format(b.packstat) if b.packstat is not none else "–" }}</b></span><span class="sub">0 – 1 scale</span></div>
+                    <div class="gauge-track"><div class="gauge-fill" style="width:{{ [100, (b.packstat * 100)|round(1)]|min if b.packstat is not none else 0 }}%;background:linear-gradient(90deg,#0d9488,#2563eb);"></div></div>
+                </div>
+            </div>
+            {% else %}
+            <p class="sub">Rosetta interface metrics for this binder have not yet been compiled.</p>
+            {% endif %}
+        </div>
+
+        <div class="card">
+            <h2>AlphaFold2 Structure Quality</h2>
+            {% if b.pLDDT_total is not none %}
+            <div class="gauge-row">
+                <div class="gauge-head"><span>Overall pLDDT</span><b class="mono">{{ "%.2f"|format(b.pLDDT_total) if b.pLDDT_total is not none else "–" }} / 100</b></div>
+                <div class="gauge-track"><div class="gauge-fill" style="width:{{ b.pLDDT_total }}%;background:#2563eb;"></div></div>
+            </div>
+            <div class="gauge-row">
+                <div class="gauge-head"><span>Binder pLDDT</span><b class="mono">{{ "%.2f"|format(b.pLDDT_binder) if b.pLDDT_binder is not none else "–" }} / 100</b></div>
+                <div class="gauge-track"><div class="gauge-fill" style="width:{{ b.pLDDT_binder }}%;background:#0d9488;"></div></div>
+            </div>
+            <div class="detail-grid" style="grid-template-columns:160px 1fr;margin-top:.85rem;">
+                <div class="detail-label">Interface PAE</div><div class="mono small"><b>{{ "%.3f"|format(b.PAE_interaction) if b.PAE_interaction is not none else "–" }}</b></div>
+                <div class="detail-label">Binder RMSD</div><div class="mono small">{{ "%.3f"|format(b.binder_RMSD) if b.binder_RMSD is not none else "–" }} Å</div>
+                <div class="detail-label">Target RMSD</div><div class="mono small">{{ "%.3f"|format(b.target_RMSD) if b.target_RMSD is not none else "–" }} Å</div>
+            </div>
+            {% else %}
+            <p class="sub">AF2 quality metrics for this binder have not yet been compiled.</p>
+            {% endif %}
         </div>
     </div>
 </div>
 
 <div class="card">
-    <h2>Rosetta Interface Energy</h2>
-    {% if b.Raw_Score is not none %}
-    <div class="detail-grid">
-        <div class="detail-label">Interface binding free energy dG_separated</div>
-        <div><span class="badge {% if b.Raw_Score < -6 %}badge-green{% elif b.Raw_Score < -4 %}badge-blue{% else %}badge-orange{% endif %}" style="font-size:.95rem;">{{ "%.3f"|format(b.Raw_Score) }} REU</span></div>
-        <div class="detail-label">Normalized dG_separated/dSASA×100</div><div>{{ "%.3f"|format(b.dG_sep_norm) }}</div>
-        <div class="detail-label">Interface buried area dSASA_int</div><div>{{ "%.2f"|format(b.dSASA_int) }} Å²</div>
-        <div class="detail-label">complex_normalized</div><div>{{ "%.3f"|format(b.complex_norm) }}</div>
-        <div class="detail-label">total_score</div><div>{{ "%.2f"|format(b.total_score) }}</div>
-        <div class="detail-label">packstat</div><div>{{ "%.3f"|format(b.packstat) }}</div>
-        <div class="detail-label">Interface hydrogen bonds hbonds_int</div><div>{{ b.hbonds_int }}</div>
+    <div class="card-head">
+        <div>
+            <h2>Peptide Sequence &amp; Biochemical Profile</h2>
+            <div class="sub">{{ b.Length or (b.Binder_Sequence|length) }} amino acids{% if b.Sequence_File %} · source <span class="mono">{{ b.Sequence_File }}</span>{% endif %}</div>
+        </div>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;">
+            <button type="button" class="btn ghost sm on" id="seq-mode-btn" onclick="toggleSeqMode()">Color-Coded</button>
+            <button type="button" class="btn ghost sm" onclick="copyRaw('{{ b.Binder_Sequence }}', 'Sequence copied')">Copy Seq</button>
+            <button type="button" class="btn ghost sm" onclick="copyRaw('>{{ b.Binder_ID }}\n{{ b.Binder_Sequence }}', 'FASTA copied')">Copy FASTA</button>
+        </div>
     </div>
-    {% else %}
-    <p style="color:#e67e22;">The Rosetta energy for this binder ({{ b.Structure_File }}) has not yet been compiled; to be added.</p>
+
+    <div id="aa-visual-wrap">
+        <div id="aa-strip" class="aa-strip"></div>
+        <div class="legend" style="margin-top:.65rem;">
+            <span><i style="background:#fef3c7;border:1px solid #d97706;"></i>Hydrophobic (A,V,I,L,M,F,W,P)</span>
+            <span><i style="background:#d1fae5;border:1px solid #059669;"></i>Polar (S,T,N,Q,Y,C)</span>
+            <span><i style="background:#dbeafe;border:1px solid #2563eb;"></i>Positive (K,R,H)</span>
+            <span><i style="background:#ffe4e6;border:1px solid #e11d48;"></i>Negative (D,E)</span>
+            <span><i style="background:#f1f5f9;border:1px solid #94a3b8;"></i>Glycine (G)</span>
+        </div>
+    </div>
+    <div id="aa-plain-wrap" class="seq-box" style="display:none;">{{ b.Binder_Sequence }}</div>
+
+    <div id="aa-comp-chips" class="chips" style="margin-top:.9rem;padding-top:.85rem;border-top:1px solid var(--line-soft);"></div>
+</div>
+
+{% if has_md %}
+<div class="card">
+    <div class="card-head">
+        <div>
+            <h2>Molecular Dynamics Validation (GROMACS)</h2>
+            <div class="sub">8 trajectory analysis figures available for {{ b.Binder_ID }}</div>
+        </div>
+        <a href="{{ md_url }}" class="btn sm">Open Full MD Dashboard &rarr;</a>
+    </div>
+    {% if md_thumbs %}
+    <div class="plot-grid" style="grid-template-columns:repeat(auto-fit,minmax(240px,1fr));">
+        {% for key, label, url in md_thumbs %}
+        <a href="{{ md_url }}" class="plot-card" style="text-decoration:none;color:inherit;">
+            <div class="small" style="font-weight:700;margin-bottom:.4rem;">{{ label }}</div>
+            <img src="{{ url }}" alt="{{ label }}" loading="lazy" style="cursor:pointer;">
+        </a>
+        {% endfor %}
+    </div>
     {% endif %}
 </div>
-
-<div class="card">
-    <h2>AlphaFold2 Structure Quality</h2>
-    {% if b.pLDDT_total is not none %}
-    <div class="detail-grid">
-        <div class="detail-label">Overall pLDDT</div><div>{{ "%.2f"|format(b.pLDDT_total) }}</div>
-        <div class="detail-label">Binder pLDDT</div><div>{{ "%.2f"|format(b.pLDDT_binder) }}</div>
-        <div class="detail-label">Interface PAE</div><div>{{ "%.3f"|format(b.PAE_interaction) }}</div>
-        <div class="detail-label">Binder RMSD</div><div>{{ "%.3f"|format(b.binder_RMSD) }} Å</div>
-        <div class="detail-label">Target RMSD</div><div>{{ "%.3f"|format(b.target_RMSD) }} Å</div>
-    </div>
-    {% else %}
-    <p style="color:#e67e22;">The AF2 quality metrics for this binder have not yet been compiled; to be added.</p>
-    {% endif %}
-</div>
-
-{% if b.Structure_File %}
-<div class="card">
-    <h2>3D Structure Preview</h2>
-    <div id="pdb-viewer"></div>
-    <p style="font-size:.82rem; color:#888; margin-top:.5rem;">
-        PDB file:
-        <a href="#" onclick="confirmDownload('{{ b.Structure_File }}');return false;"
-           style="font-family:monospace; text-decoration:underline; cursor:pointer;">{{ b.Structure_File }}</a>
-        · Chain A is the binder, chain B is the target protein
-    </p>
-</div>
-
-<script>
-(function(){
-    var viewer = $3Dmol.createViewer(document.getElementById('pdb-viewer'), {backgroundColor:'white'});
-    fetch('/static/pdb_files/' + "{{ b.Structure_File }}")
-        .then(r => { if (!r.ok) throw new Error('PDB file not found'); return r.text(); })
-        .then(function(pdbtext){
-            viewer.addModel(pdbtext, 'pdb');
-            viewer.setStyle({chain:'A'}, {cartoon:{color:'#2980b9'}});
-            viewer.setStyle({chain:'B'}, {cartoon:{color:'#cccccc'}});
-            viewer.zoomTo(); viewer.render();
-        })
-        .catch(function(e){
-            document.getElementById('pdb-viewer').innerHTML =
-                '<div style="padding:3rem;text-align:center;color:#999;">PDB file not found</div>';
-        });
-})();
-</script>
 {% endif %}
 
 <!-- Download confirmation dialog -->
-<div id="dl-modal" style="display:none; position:fixed; top:0; left:0; right:0; bottom:0; background:rgba(0,0,0,.45); z-index:9999; align-items:center; justify-content:center;">
-    <div style="background:white; border-radius:10px; padding:1.5rem 1.8rem; width:90%; max-width:430px; box-shadow:0 10px 40px rgba(0,0,0,.25);">
-        <h3 style="font-size:1.05rem; color:#2c3e50; margin-bottom:.6rem;">Download PDB File</h3>
-        <p style="font-size:.9rem; color:#666; word-break:break-all;">Do you want to download the file<br><span id="dl-fname" style="font-family:monospace; color:#2980b9; font-size:.86rem;"></span> ?</p>
-        <div style="display:flex; justify-content:flex-end; gap:.7rem; margin-top:1.3rem;">
-            <button id="dl-cancel" type="button" style="padding:.5rem 1.2rem; border:1px solid #ccc; background:white; border-radius:6px; cursor:pointer; font-size:.9rem;">Cancel</button>
-            <button id="dl-ok" type="button" style="padding:.5rem 1.2rem; background:#2980b9; color:white; border:none; border-radius:6px; cursor:pointer; font-size:.9rem;">Confirm Download</button>
+<div id="dl-modal" class="modal-backdrop">
+    <div class="modal-card">
+        <h3 style="font-size:1.08rem;color:var(--ink);margin-bottom:.5rem;">Download Complex PDB</h3>
+        <p class="sub" style="word-break:break-all;">
+            Download structure file <span id="dl-fname" class="mono" style="color:var(--teal-d);font-weight:600;"></span>?
+        </p>
+        <div style="display:flex;justify-content:flex-end;gap:.6rem;margin-top:1.3rem;">
+            <button id="dl-cancel" type="button" class="btn ghost sm">Cancel</button>
+            <button id="dl-ok" type="button" class="btn sm">Confirm Download</button>
         </div>
     </div>
 </div>
+
+<p class="sub"><a href="/binders">&larr; Back to Binder Library</a></p>
+
+<script>
+(function(){
+    var seq = {{ (b.Binder_Sequence or '')|tojson }}.toUpperCase();
+    var strip = document.getElementById('aa-strip');
+    var comp = document.getElementById('aa-comp-chips');
+    var clsMap = {
+        A:'aa-hyd', V:'aa-hyd', I:'aa-hyd', L:'aa-hyd', M:'aa-hyd', F:'aa-hyd', W:'aa-hyd', P:'aa-hyd',
+        S:'aa-pol', T:'aa-pol', N:'aa-pol', Q:'aa-pol', Y:'aa-pol', C:'aa-pol',
+        K:'aa-pos', R:'aa-pos', H:'aa-pos',
+        D:'aa-neg', E:'aa-neg',
+        G:'aa-gly'
+    };
+    var counts = {hyd:0, pol:0, pos:0, neg:0, arom:0};
+    for (var i = 0; i < seq.length; i++) {
+        var ch = seq[i];
+        var cls = clsMap[ch] || 'aa-gly';
+        var el = document.createElement('span');
+        el.className = 'aa-res ' + cls;
+        el.textContent = ch;
+        el.title = 'Pos ' + (i + 1) + ': ' + ch;
+        strip.appendChild(el);
+        if (cls === 'aa-hyd') counts.hyd++;
+        else if (cls === 'aa-pol') counts.pol++;
+        else if (cls === 'aa-pos') counts.pos++;
+        else if (cls === 'aa-neg') counts.neg++;
+        if (ch === 'F' || ch === 'W' || ch === 'Y') counts.arom++;
+    }
+    var n = seq.length || 1;
+    var net = counts.pos - counts.neg;
+    comp.innerHTML =
+        '<span class="chip">Hydrophobic <b>' + (100*counts.hyd/n).toFixed(1) + '%</b></span>' +
+        '<span class="chip">Polar <b>' + (100*counts.pol/n).toFixed(1) + '%</b></span>' +
+        '<span class="chip">Positively charged <b>' + counts.pos + '</b></span>' +
+        '<span class="chip">Negatively charged <b>' + counts.neg + '</b></span>' +
+        '<span class="chip">Aromatic (F/W/Y) <b>' + counts.arom + '</b></span>' +
+        '<span class="chip">Approx. net charge (pH 7) <b>' + (net > 0 ? '+' + net : net) + '</b></span>';
+
+    var colorMode = true;
+    window.toggleSeqMode = function(){
+        colorMode = !colorMode;
+        document.getElementById('seq-mode-btn').classList.toggle('on', colorMode);
+        document.getElementById('aa-visual-wrap').style.display = colorMode ? 'block' : 'none';
+        document.getElementById('aa-plain-wrap').style.display = colorMode ? 'none' : 'block';
+    };
+})();
+</script>
+
+{% if b.Structure_File %}
+<script>
+(function(){
+    var box = document.getElementById('pdb-viewer');
+    var pdbText = null, viewer = null, spinning = false, plddtColor = false, showSurface = false, darkBg = true;
+    function bgHex(){ return darkBg ? '#0b1222' : '#f8fafc'; }
+
+    function plddtColorFn(atom){
+        var b = atom.b || 0;
+        if (b >= 90) return '#0053d6';
+        if (b >= 70) return '#65cbf3';
+        if (b >= 50) return '#ffdb13';
+        return '#ff7d45';
+    }
+
+    function paint(){
+        if (!pdbText) return;
+        box.innerHTML = '';
+        viewer = $3Dmol.createViewer(box, {backgroundColor: bgHex()});
+        viewer.addModel(pdbText, 'pdb');
+        if (plddtColor) {
+            viewer.setStyle({}, {cartoon:{colorfunc: plddtColorFn}});
+        } else {
+            viewer.setStyle({chain:'A'}, {cartoon:{style:'rectangle', thickness:0.52, arrows:true, color:'#38bdf8'}});
+            viewer.setStyle({chain:'B'}, {cartoon:{style:'rectangle', thickness:0.42, arrows:true, color:'#fb7185'}});
+        }
+        if (showSurface) {
+            viewer.addSurface($3Dmol.SurfaceType.VDW, {opacity:0.28, color:'#cbd5e1'}, {chain:'B'});
+        }
+        viewer.zoomTo();
+        if (spinning) viewer.spin('y', 0.6);
+        viewer.render();
+    }
+
+    fetch('/static/pdb_files/' + "{{ b.Structure_File }}")
+        .then(function(r){ if (!r.ok) throw new Error('PDB file not found'); return r.text(); })
+        .then(function(t){ pdbText = t; paint(); })
+        .catch(function(){
+            box.innerHTML = '<div style="padding:4rem;text-align:center;color:#94a3b8;">PDB file not available</div>';
+        });
+
+    window.bvToggleSpin = function(){
+        spinning = !spinning;
+        document.getElementById('bv-spin-btn').classList.toggle('on', spinning);
+        if (viewer) viewer.spin(spinning ? 'y' : false, 0.6);
+    };
+    window.bvToggleColor = function(){
+        plddtColor = !plddtColor;
+        document.getElementById('bv-color-btn').classList.toggle('on', plddtColor);
+        document.getElementById('bv-legend-chain').style.display = plddtColor ? 'none' : 'flex';
+        document.getElementById('bv-legend-plddt').style.display = plddtColor ? 'flex' : 'none';
+        paint();
+    };
+    window.bvToggleSurface = function(){
+        showSurface = !showSurface;
+        document.getElementById('bv-surf-btn').classList.toggle('on', showSurface);
+        paint();
+    };
+    window.bvToggleTheme = function(){
+        darkBg = !darkBg;
+        var btn = document.getElementById('bv-theme-btn');
+        btn.textContent = darkBg ? 'Light BG' : 'Dark BG';
+        btn.classList.toggle('on', !darkBg);
+        box.classList.toggle('light', !darkBg);
+        paint();
+    };
+    window.bvReset = function(){ if (viewer) { viewer.zoomTo(); viewer.render(); } };
+})();
+</script>
+{% endif %}
 
 <script>
 (function(){
@@ -125,6 +362,4 @@
     };
 })();
 </script>
-
-<p><a href="/binders">&larr; Back to Binder Library</a></p>
 {% endblock %}

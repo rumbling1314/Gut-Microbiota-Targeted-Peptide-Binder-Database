@@ -1,29 +1,145 @@
 {% extends "base.html" %}
-{% block title %}Species List{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb"><a href="/">Home</a><span class="sep">/</span><span>Species</span></div>{% endblock %}
+{% block title %}Bacterial Strains · Gut Microbiota Peptide Design DB{% endblock %}
 {% block content %}
-<h1>Species</h1>
-<div class="search-box">
-    <form method="GET" action="/species" style="display:flex; gap:.5rem; width:100%;">
-        <input type="text" name="q" value="{{ q }}" placeholder="Search by species name or ID...">
-        <button type="submit">Search</button>
+<div class="page-head">
+    <div>
+        <h1>Bacterial Strains <span class="sub" style="font-weight:500;">{{ species|length }} shown</span></h1>
+    </div>
+    <div class="seg">
+        <a href="/species?view=card&status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if view == 'card' }}">Cards</a>
+        <a href="/species?view=table&status={{ status }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if view != 'card' }}">Table</a>
+    </div>
+</div>
+
+<div class="filter-panel">
+    <form method="GET" action="/species" class="toolbar" style="margin-bottom:0;">
+        <input type="hidden" name="view" value="{{ view }}">
+        <input type="hidden" name="status" value="{{ status }}">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search by scientific name, Chinese name, or species ID…">
+        <button class="btn" type="submit">Search</button>
+        {% if q %}<a class="btn ghost" href="/species?view={{ view }}&status={{ status }}">Clear</a>{% endif %}
     </form>
+    <div class="filter-row">
+        <span class="section-title">Coverage</span>
+        <div class="seg">
+            <a href="/species?view={{ view }}&status=all{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if status == 'all' }}">All {{ counts.all }}</a>
+            <a href="/species?view={{ view }}&status=done{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if status == 'done' }}">With Binders {{ counts.done }}</a>
+            <a href="/species?view={{ view }}&status=target{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if status == 'target' }}">Target Only {{ counts.target }}</a>
+            <a href="/species?view={{ view }}&status=pending{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if status == 'pending' }}">Pending {{ counts.pending }}</a>
+        </div>
+    </div>
 </div>
+
+{% if view == 'card' %}
+{% if cards %}
+<div class="sp-cards">
+    {% for c in cards %}
+    {% set st = 'st-done' if c.s.binder_cnt else ('st-target' if c.s.protein_cnt else 'st-pending') %}
+    <div class="sp-card {{ st }}">
+        <div class="sp-head">
+            <span class="sp-id">{{ c.s.Species_ID }}</span>
+            {% if c.s.binder_cnt %}
+                <span class="badge badge-green">{{ c.s.qual_cnt }}/{{ c.s.binder_cnt }} passed</span>
+            {% elif c.s.protein_cnt %}
+                <span class="badge badge-blue">Target only</span>
+            {% else %}
+                <span class="badge badge-orange">Pending</span>
+            {% endif %}
+        </div>
+        <div class="sp-name"><a href="/species/{{ c.s.Species_ID }}"><em>{{ c.s.Scientific_Name }}</em></a></div>
+        <div class="sp-cn">{{ c.s.Chinese_Name }}</div>
+        <div class="sp-meta">
+            <span>{{ c.targets|length }} target{{ '' if c.targets|length == 1 else 's' }}</span>
+            <span>{{ c.s.binder_cnt }} binder{{ '' if c.s.binder_cnt == 1 else 's' }}</span>
+            {% if c.s.Taxonomy_ID %}<span class="mono">TaxID {{ c.s.Taxonomy_ID }}</span>{% endif %}
+            {% if c.s.Genome_Accession %}<span class="mono">{{ c.s.Genome_Accession }}</span>{% endif %}
+        </div>
+
+        {% for it in c.targets %}
+        {% set t = it.t %}
+        <div class="sp-target">
+            <div class="sp-target-head">
+                <a href="/proteins/{{ t.Protein_ID }}" class="mono">{{ t.Protein_ID }}</a>
+                <span class="acc">{{ t.ID_Accession }}</span>
+                {% if t.DeepLocPro_Location == 'Extracellular' %}
+                <span class="badge badge-green">Extracellular</span>
+                {% elif t.DeepLocPro_Location %}
+                <span class="badge badge-blue">{{ t.DeepLocPro_Location }}</span>
+                {% endif %}
+                {% if it.spec %}
+                <span class="badge {{ it.spec.tier_cls }}">{{ it.spec.tier_en }}</span>
+                {% endif %}
+            </div>
+            <div class="sp-target-sub">
+                {{ t.AA_Length }} aa design{% if t.Design_Region %} ({{ t.Design_Region }} / {{ t.Full_Length }}){% endif %}
+                · {{ it.binders|length }} binder{{ '' if it.binders|length == 1 else 's' }}
+                {% if it.n_ok %} · <b>{{ it.n_ok }}</b> passed{% endif %}
+            </div>
+            <div class="binder-pills">
+                {% for b in it.binders %}
+                <a class="pill {{ 'ok' if b.Qualified else 'no' }}"
+                   href="/binders/{{ b.Binder_ID }}"
+                   title="{{ b.Binder_ID }} · dG {{ '%.2f'|format(b.Raw_Score) if b.Raw_Score is not none else 'n/a' }}{{ '' if b.Qualified else ' · not screened' }}">{{ b.Binder_ID.split('-')[-1] }}{% if b.Raw_Score is not none %} {{ '%.1f'|format(b.Raw_Score) }}{% endif %}</a>
+                {% endfor %}
+                {% if not it.binders %}<span class="sub">No binders designed yet</span>{% endif %}
+            </div>
+        </div>
+        {% endfor %}
+
+        {% if not c.targets %}
+        <div class="sp-target"><span class="sub">No target protein curated yet</span></div>
+        {% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% else %}
+<div class="card"><div class="empty-state">No bacterial strains match this filter.</div></div>
+{% endif %}
+
+{% else %}
 <div class="card">
-    <table>
-        <thead><tr><th>ID</th><th>Scientific Name</th><th>Chinese Name</th><th>Genome Accession</th><th>Target Proteins</th><th>Binders</th><th>Status</th></tr></thead>
-        <tbody>
-            {% for s in species %}
-            <tr>
-                <td><a href="/species/{{ s.Species_ID }}"><strong>{{ s.Species_ID }}</strong></a></td>
-                <td><em>{{ s.Scientific_Name }}</em></td>
-                <td>{{ s.Chinese_Name }}</td>
-                <td style="font-size:.82rem;">{{ s.Genome_Accession }}</td>
-                <td><span class="badge badge-blue">{{ s.protein_cnt }}</span></td>
-                <td>{% if s.binder_cnt > 0 %}<span class="badge badge-green">{{ s.binder_cnt }}</span>{% else %}<span class="badge badge-orange">0</span>{% endif %}</td>
-                <td>{% if s.binder_cnt > 0 %}<span class="badge badge-green">Completed</span>{% else %}<span class="badge badge-orange">Pending</span>{% endif %}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
+    {% if species %}
+    <div class="table-wrap">
+        <table class="sortable">
+            <thead><tr>
+                <th>ID</th><th>Scientific Name</th><th>中文名</th>
+                <th>TaxID</th><th>Genome</th>
+                <th class="num">Targets</th><th class="num">Binders (Pass / Total)</th><th>Status</th>
+            </tr></thead>
+            <tbody>
+                {% for s in species %}
+                <tr>
+                    <td><a href="/species/{{ s.Species_ID }}" class="mono"><strong>{{ s.Species_ID }}</strong></a></td>
+                    <td><a href="/species/{{ s.Species_ID }}"><em>{{ s.Scientific_Name }}</em></a></td>
+                    <td>{{ s.Chinese_Name }}</td>
+                    <td class="mono small">{{ s.Taxonomy_ID or '–' }}</td>
+                    <td class="mono small">{{ s.Genome_Accession or '–' }}</td>
+                    <td class="num">{{ s.protein_cnt }}</td>
+                    <td class="num" data-sort="{{ s.binder_cnt }}">
+                        {% if s.binder_cnt %}
+                        <span class="badge badge-green">{{ s.qual_cnt }}</span> / <b>{{ s.binder_cnt }}</b>
+                        {% else %}<span class="sub">0</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if s.binder_cnt and s.protein_cnt > 1 %}
+                        <span class="badge badge-green">Completed · {{ s.protein_cnt }} targets</span>
+                        {% elif s.binder_cnt %}
+                        <span class="badge badge-green">Completed</span>
+                        {% elif s.protein_cnt %}
+                        <span class="badge badge-blue">Target only</span>
+                        {% else %}
+                        <span class="badge badge-orange">Pending</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">No bacterial strains match this filter.</div>
+    {% endif %}
 </div>
+{% endif %}
 {% endblock %}

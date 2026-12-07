@@ -50,6 +50,17 @@ def init_db():
         Notes                 TEXT,
         Full_Sequence         TEXT,
         Design_Region         TEXT,
+        Full_Fasta            TEXT,
+        Design_Fasta          TEXT,
+        Design_PDB            TEXT,
+        Specificity           TEXT,
+        Hotspots_Design       TEXT,
+        Loc_CellWall          REAL,
+        Loc_Extracellular     REAL,
+        Loc_Cytoplasmic       REAL,
+        Loc_CytMem            REAL,
+        Loc_OuterMem          REAL,
+        Loc_Periplasmic       REAL,
         FOREIGN KEY (Species_ID) REFERENCES Species(Species_ID)
     )
     """)
@@ -76,7 +87,10 @@ def init_db():
         Sequence_File   TEXT,
         Structure_File  TEXT,
         Notes           TEXT,
-        FOREIGN KEY (Species_ID) REFERENCES Species(Species_ID)
+        Protein_ID      TEXT,
+        Qualified       INTEGER,
+        FOREIGN KEY (Species_ID) REFERENCES Species(Species_ID),
+        FOREIGN KEY (Protein_ID) REFERENCES Target_Protein(Protein_ID)
     )
     """)
 

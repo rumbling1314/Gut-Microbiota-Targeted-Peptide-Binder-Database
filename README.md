@@ -112,7 +112,7 @@ python app.py            # 3. start the web server
     When no cleavage was applied `Design_Region` is `1-<Full_Length>` and both sequences are
     identical. The target structures under `static/target_pdb_files/` follow the same split:
     the ATOM records are the design construct, the SEQRES header the full-length chain.
-  - `DeepLocPro_Location` / `DeepLocPro_ExtProb` — DeepLocPro 2 localization and extracellular probability.
+  - `DeepLocPro_Location` / `DeepLocPro_ExtProb` — DeepLocPro 1.0 localization and extracellular probability.
   - `SignalP_Category` / `SignalP_SPLen` — SignalP 6.0 signal-peptide class (SPI / SPII lipoprotein / OTHER) and length.
   - `DeepTMHMM_Type` — DeepTMHMM topology (SP no TM / TM / SP+TM).
   - `Pfam_Family` — Pfam protein families / domains.

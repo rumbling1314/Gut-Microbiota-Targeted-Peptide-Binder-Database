@@ -1,39 +1,431 @@
 {% extends "base.html" %}
-{% block title %}Binder Library{% endblock %}
+{% block breadcrumb %}<div class="breadcrumb"><a href="/">Home</a><span class="sep">/</span><span>Binders</span></div>{% endblock %}
+{% block title %}Binder Library · Gut Microbiota Peptide Design DB{% endblock %}
 {% block content %}
-<h1>Binder Library</h1>
-<div class="search-box">
-    <form method="GET" action="/binders" style="display:flex; gap:.5rem; width:100%;">
-        <input type="text" name="q" value="{{ q }}" placeholder="Search by binder ID / sequence / species...">
-        <button type="submit">Search</button>
-    </form>
+{% macro render_bubble(b, show_tag=False) %}
+<a class="bub {{ b.e_cls }}{{ ' md-ring' if b.md }}" href="/binders/{{ b.id }}"
+   style="width:{{ b.size }}px;height:{{ b.size }}px;"
+   data-id="{{ b.id }}"
+   data-sp="{{ b.sp }}"
+   data-pid="{{ b.pid }}"
+   data-spec="{{ b.spec_en }}"
+   data-ptype="{{ b.ptype }}"
+   data-dg="{{ b.dg_full }}"
+   data-pae="{{ b.pae if b.pae is not none else '' }}"
+   data-plddt="{{ b.plddt if b.plddt is not none else '' }}"
+   data-dsasa="{{ b.dsasa if b.dsasa is not none else '' }}"
+   data-hb="{{ b.hbonds if b.hbonds is not none else '' }}"
+   data-len="{{ b.length if b.length is not none else '' }}"
+   data-md="{{ 1 if b.md else 0 }}"
+   data-cls="{{ b.cls }}"
+   data-ecls="{{ b.e_cls }}"
+   data-s-dsasa="{{ b.size }}"
+   data-s-dg="{{ b.size_dg }}"
+   data-s-plddt="{{ b.size_plddt }}">
+    {% if show_tag %}<span class="tag">{{ b.tag }}</span>{% endif %}
+    <span class="bid">{{ b.tail }}</span>
+    <span class="dg">{{ b.dg }}</span>
+</a>
+{% endmacro %}
+<div class="page-head">
+    <div>
+        <h1>Binder Library <span class="sub" style="font-weight:500;">{{ binders|length }} shown</span></h1>
+    </div>
+    <div class="seg">
+        <a href="/binders?status={{ status }}&view=table&group={{ group_by }}&sort={{ sort_by }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+           class="{{ 'on' if view not in ('bubble', 'landscape') }}">Table</a>
+        <a href="/binders?status={{ status }}&view=bubble&group={{ group_by }}&sort={{ sort_by }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+           class="{{ 'on' if view == 'bubble' }}">Bubbles</a>
+        <a href="/binders?status={{ status }}&view=landscape&group={{ group_by }}&sort={{ sort_by }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+           class="{{ 'on' if view == 'landscape' }}">Landscape</a>
+    </div>
 </div>
+
+<div class="filter-panel">
+    <form method="GET" action="/binders" class="toolbar" style="margin-bottom:0;">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search by binder ID, sequence, or species…">
+        <input type="hidden" name="status" value="{{ status }}">
+        <input type="hidden" name="view" value="{{ view }}">
+        <input type="hidden" name="group" value="{{ group_by }}">
+        <input type="hidden" name="sort" value="{{ sort_by }}">
+        <button class="btn" type="submit">Search</button>
+        {% if q %}<a class="btn ghost" href="/binders?status={{ status }}&view={{ view }}&group={{ group_by }}&sort={{ sort_by }}">Clear</a>{% endif %}
+    </form>
+
+    <div class="filter-row">
+        <span class="section-title">Screening</span>
+        <div class="seg">
+            <a href="/binders?status=all&view={{ view }}&group={{ group_by }}&sort={{ sort_by }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if status == 'all' }}">All {{ n_all }}</a>
+            <a href="/binders?status=pass&view={{ view }}&group={{ group_by }}&sort={{ sort_by }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if status == 'pass' }}">Passed dG &lt; 0 · {{ n_pass }}</a>
+            <a href="/binders?status=fail&view={{ view }}&group={{ group_by }}&sort={{ sort_by }}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{{ 'on' if status == 'fail' }}">Other / Unscreened · {{ n_fail }}</a>
+        </div>
+    </div>
+
+    {% if view == 'bubble' %}
+    <div class="filter-row">
+        <span class="section-title">Group by</span>
+        <div class="seg">
+            {% set g_opts = [('species','Strain'), ('target','Target'), ('energy','Energy Tier'), ('spec','Specificity'), ('ptype','Protein Type'), ('md','MD Status'), ('length','Length')] %}
+            {% for gk, glabel in g_opts %}
+            <a href="/binders?status={{ status }}&view=bubble&group={{ gk }}&sort={{ sort_by }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if group_by == gk }}">{{ glabel }}</a>
+            {% endfor %}
+        </div>
+    </div>
+    <div class="filter-row">
+        <span class="section-title">Sort groups</span>
+        <div class="seg">
+            {% set s_opts = [('default','Default'), ('best_dg','Best dG'), ('pass_rate','Pass Rate'), ('count','Count'), ('name','Name')] %}
+            {% for sk, slabel in s_opts %}
+            <a href="/binders?status={{ status }}&view=bubble&group={{ group_by }}&sort={{ sk }}{% if q %}&q={{ q|urlencode }}{% endif %}"
+               class="{{ 'on' if sort_by == sk }}">{{ slabel }}</a>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+{% if view == 'landscape' %}
+<div class="card">
+    <div class="card-head">
+        <div>
+            <h2>Energy–Confidence Landscape</h2>
+            <div class="sub">Rosetta dG<sub>separated</sub> vs. AF2 interface PAE · bubble size &propto; dSASA<sub>int</sub> · click any binder to open</div>
+        </div>
+        <div class="seg" style="flex:none;">
+            <a href="#" id="land-focus" class="on" onclick="setLandZoom(true);return false;">Focused (dG &le; 20)</a>
+            <a href="#" id="land-all" onclick="setLandZoom(false);return false;">All Scored</a>
+        </div>
+    </div>
+    {% if scatter_data %}
+    <div class="chart-wrap">
+        <svg id="land-svg" class="chart-svg" viewBox="0 0 920 430"></svg>
+    </div>
+    <div class="legend" style="margin-top:.5rem;">
+        <span><i style="background:#059669"></i>Passed (dG &lt; 0)</span>
+        <span><i style="background:#e11d48"></i>Not passed (dG &ge; 0)</span>
+        <span><i style="background:#fff;border:2px solid #0284c7"></i>MD validated (8 plots)</span>
+        <span class="sub" style="margin-left:auto;">{{ scatter_data|length }} scored binders plotted</span>
+    </div>
+    <script>
+    (function(){
+        var raw = {{ scatter_data|tojson }};
+        var svg = document.getElementById('land-svg');
+        var tip = document.getElementById('global-tip');
+        var focused = true;
+
+        window.setLandZoom = function(isFocus){
+            focused = isFocus;
+            document.getElementById('land-focus').classList.toggle('on', isFocus);
+            document.getElementById('land-all').classList.toggle('on', !isFocus);
+            draw();
+        };
+
+        function draw(){
+            var pts = focused ? raw.filter(function(d){ return d.dg <= 20; }) : raw.slice();
+            if (!pts.length) pts = raw.slice();
+            var W = 920, H = 430, pad = {l:62, r:24, t:22, b:48};
+            var pw = W - pad.l - pad.r, ph = H - pad.t - pad.b;
+
+            var xVals = pts.map(function(d){ return d.pae; });
+            var yVals = pts.map(function(d){ return d.dg; });
+            var xMin = Math.floor(Math.min.apply(null, xVals) - 0.5);
+            var xMax = Math.ceil(Math.max.apply(null, xVals) + 0.5);
+            var yMin = Math.floor(Math.min.apply(null, yVals) / 10) * 10 - 5;
+            var yMax = Math.ceil(Math.max(5, Math.max.apply(null, yVals)) / 10) * 10;
+
+            function sx(v){ return pad.l + (v - xMin) / (xMax - xMin || 1) * pw; }
+            function sy(v){ return pad.t + (1 - (v - yMin) / (yMax - yMin || 1)) * ph; }
+
+            var out = [];
+            var qx2 = Math.min(sx(10), pad.l + pw);
+            var qy1 = Math.max(sy(0), pad.t);
+            if (qx2 > pad.l && sy(yMin) > qy1) {
+                out.push('<rect x="'+pad.l+'" y="'+qy1+'" width="'+(qx2-pad.l)+'" height="'+(sy(yMin)-qy1)+'" fill="rgba(16,185,129,0.06)" />');
+                out.push('<text x="'+(pad.l+10)+'" y="'+(sy(yMin)-10)+'" font-size="11" font-weight="600" fill="#059669">High-Affinity / High-Confidence Zone (dG &lt; 0, PAE &lt; 10)</text>');
+            }
+
+            var yStep = (yMax - yMin) > 160 ? 50 : ((yMax - yMin) > 80 ? 20 : 10);
+            for (var yv = Math.ceil(yMin / yStep) * yStep; yv <= yMax; yv += yStep) {
+                var yy = sy(yv), isZero = (yv === 0);
+                out.push('<line x1="'+pad.l+'" y1="'+yy+'" x2="'+(pad.l+pw)+'" y2="'+yy+'" stroke="'+(isZero?'#059669':'#e2e8f0')+'" stroke-width="'+(isZero?1.5:1)+'" '+(isZero?'stroke-dasharray="5 4"':'')+'/>');
+                out.push('<text x="'+(pad.l-8)+'" y="'+(yy+3.5)+'" text-anchor="end" font-size="11" fill="'+(isZero?'#059669':'#64748b')+'" font-family="var(--font-mono)">'+yv+'</text>');
+            }
+            var xStep = (xMax - xMin) > 10 ? 2 : 1;
+            for (var xv = Math.ceil(xMin); xv <= xMax; xv += xStep) {
+                var xx = sx(xv), isTen = (xv === 10);
+                out.push('<line x1="'+xx+'" y1="'+pad.t+'" x2="'+xx+'" y2="'+(pad.t+ph)+'" stroke="'+(isTen?'#0d9488':'#f1f5f9')+'" stroke-width="'+(isTen?1.4:1)+'" '+(isTen?'stroke-dasharray="4 4"':'')+'/>');
+                out.push('<text x="'+xx+'" y="'+(pad.t+ph+18)+'" text-anchor="middle" font-size="11" fill="#64748b" font-family="var(--font-mono)">'+xv+'</text>');
+            }
+
+            out.push('<rect x="'+pad.l+'" y="'+pad.t+'" width="'+pw+'" height="'+ph+'" fill="none" stroke="#cbd5e1" stroke-width="1"/>');
+            out.push('<text x="'+(pad.l+pw/2)+'" y="'+(H-8)+'" text-anchor="middle" font-size="12" font-weight="600" fill="#475569">AF2 Interface PAE</text>');
+            out.push('<text transform="rotate(-90)" x="'+(-(pad.t+ph/2))+'" y="18" text-anchor="middle" font-size="12" font-weight="600" fill="#475569">Rosetta dG_separated (REU)</text>');
+
+            pts.forEach(function(d, idx){
+                var cx = sx(d.pae), cy = sy(d.dg);
+                var r = 4.6 + Math.min(4.6, (d.dsasa || 800) / 580);
+                var fill = d.qual ? 'rgba(5,150,105,0.78)' : 'rgba(225,29,72,0.72)';
+                var stroke = d.md ? '#0284c7' : '#ffffff';
+                out.push('<circle cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" r="'+r.toFixed(1)+'" fill="'+fill+'" stroke="'+stroke+'" stroke-width="'+(d.md?2:1)+'" style="cursor:pointer" data-idx="'+idx+'" />');
+            });
+
+            svg.innerHTML = out.join('');
+            svg.querySelectorAll('circle[data-idx]').forEach(function(c){
+                var d = pts[parseInt(c.getAttribute('data-idx'), 10)];
+                c.addEventListener('mouseenter', function(){
+                    c.setAttribute('stroke-width', '2.6');
+                    tip.innerHTML = '<div class="t-id">'+d.id+'</div>'
+                        + '<div class="t-sp">'+d.sp+' ('+d.pid+')</div>'
+                        + '<div class="t-row"><span>dG_separated</span><b>'+d.dg.toFixed(2)+' REU</b></div>'
+                        + '<div class="t-row"><span>Interface PAE</span><b>'+d.pae.toFixed(2)+'</b></div>'
+                        + (d.plddt !== null ? '<div class="t-row"><span>Binder pLDDT</span><b>'+d.plddt.toFixed(1)+'</b></div>' : '')
+                        + '<div class="t-row"><span>dSASA_int</span><b>'+d.dsasa+' Å²</b></div>'
+                        + (d.md ? '<div class="t-row"><span>MD Validation</span><b style="color:#5eead4">8 plots</b></div>' : '');
+                    tip.style.display = 'block';
+                });
+                c.addEventListener('mousemove', function(e){ tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY - 12) + 'px'; });
+                c.addEventListener('mouseleave', function(){ c.setAttribute('stroke-width', d.md ? '2' : '1'); tip.style.display = 'none'; });
+                c.addEventListener('click', function(){ window.location.href = '/binders/' + encodeURIComponent(d.id); });
+            });
+        }
+        draw();
+    })();
+    </script>
+    {% else %}
+    <div class="empty-state">No scored binders match this filter.</div>
+    {% endif %}
+</div>
+
+{% elif view == 'bubble' %}
+<div class="card">
+    <div class="card-head">
+        <div>
+            <h2>Binder Bubble Map <span class="sub" style="font-weight:500;">({{ bubble|length }} groups)</span></h2>
+            <div class="sub">Hover any bubble for full Rosetta &amp; AF2 metrics · click to inspect complex</div>
+        </div>
+        <div style="display:flex;gap:.55rem;flex-wrap:wrap;align-items:center;">
+            <div class="seg" id="bub-color-seg" title="Bubble color encoding">
+                <a href="#" class="on" onclick="setBubColor('energy', this);return false;">dG Gradient</a>
+                <a href="#" onclick="setBubColor('status', this);return false;">Pass/Fail</a>
+                <a href="#" onclick="setBubColor('plddt', this);return false;">pLDDT</a>
+                <a href="#" onclick="setBubColor('pae', this);return false;">PAE</a>
+            </div>
+            <div class="seg" id="bub-size-seg" title="Bubble size encoding">
+                <a href="#" class="on" onclick="setBubSize('dsasa', this);return false;">Size: dSASA</a>
+                <a href="#" onclick="setBubSize('dg', this);return false;">|dG|</a>
+                <a href="#" onclick="setBubSize('plddt', this);return false;">pLDDT</a>
+                <a href="#" onclick="setBubSize('uniform', this);return false;">Uniform</a>
+            </div>
+        </div>
+    </div>
+    {% if bubble %}
+    <div class="bub-groups" id="bub-groups">
+        {% for g in bubble %}
+        <div class="bub-group">
+            <div class="bub-group-head">
+                {% if g.href %}<a href="{{ g.href }}">{{ g.name }}</a>{% else %}<strong style="font-size:.88rem;color:var(--ink);">{{ g.name }}</strong>{% endif %}
+                <span class="sub">{{ g.sub }}</span>
+            </div>
+            <div class="bub-group-meta">
+                {% if g.best_dg is not none %}<span class="badge badge-teal">Best {{ g.best_dg }}</span>{% endif %}
+                {% if g.n_ok %}<span class="badge badge-green">{{ g.n_ok }}/{{ g.n }} pass ({{ g.pass_rate|int }}%)</span>{% endif %}
+                {% if g.n_ok < g.n %}<span class="badge badge-orange">{{ g.n - g.n_ok }} other</span>{% endif %}
+                {% if g.n_md %}<span class="badge badge-md">{{ g.n_md }} MD</span>{% endif %}
+            </div>
+
+            {% if g.subgroups %}
+                {% for sg in g.subgroups %}
+                <div class="bub-sub">
+                    <div class="bub-sub-head">
+                        {% if sg.href %}<a href="{{ sg.href }}">{{ sg.pid }}</a>{% else %}<b>{{ sg.pid }}</b>{% endif %}
+                        <span class="badge badge-grey">{{ sg.spec_en }}</span>
+                        <span class="sub">{{ sg.n_ok }}/{{ sg.n }} pass</span>
+                    </div>
+                    <div class="bub-wrap">
+                        {% for b in sg.binders %}{{ render_bubble(b, False) }}{% endfor %}
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="bub-wrap">
+                    {% for b in g.binders %}{{ render_bubble(b, g.multi) }}{% endfor %}
+                </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="legend" id="bub-legend" style="margin-top:1rem;"></div>
+    <script>
+    (function(){
+        var tip = document.getElementById('global-tip');
+        var colorMode = 'energy', sizeMode = 'dsasa';
+        var allColorCls = ['ok','ok-strong','ok-mid','ok-weak','no','ns','plddt-vh','plddt-hi','plddt-lo','plddt-vl','pae-vh','pae-hi','pae-lo'];
+
+        function updateLegend(){
+            var leg = document.getElementById('bub-legend');
+            var html = '';
+            if (colorMode === 'energy') {
+                html += '<span><i style="background:#065f46"></i>Strong (dG &le; -30)</span>'
+                     + '<span><i style="background:#10b981"></i>Moderate (-30 to -10)</span>'
+                     + '<span><i style="background:#6ee7b7"></i>Weak (-10 to 0)</span>'
+                     + '<span><i style="background:#ea580c"></i>Failed (dG &ge; 0)</span>'
+                     + '<span><i style="background:#64748b"></i>Unscored</span>';
+            } else if (colorMode === 'status') {
+                html += '<span><i style="background:#10b981"></i>Passed dG &lt; 0</span>'
+                     + '<span><i style="background:#ea580c"></i>Failed screen (dG &ge; 0)</span>'
+                     + '<span><i style="background:#64748b"></i>No Rosetta score</span>';
+            } else if (colorMode === 'plddt') {
+                html += '<span><i style="background:#2563eb"></i>Very high (&ge;90)</span>'
+                     + '<span><i style="background:#38bdf8"></i>Confident (80–90)</span>'
+                     + '<span><i style="background:#eab308"></i>Moderate (70–80)</span>'
+                     + '<span><i style="background:#ea580c"></i>Low (&lt;70)</span>';
+            } else if (colorMode === 'pae') {
+                html += '<span><i style="background:#059669"></i>High confidence (PAE &lt; 6)</span>'
+                     + '<span><i style="background:#2dd4bf"></i>Good (6–10)</span>'
+                     + '<span><i style="background:#ea580c"></i>Lower (&ge; 10)</span>';
+            }
+            html += '<span><i style="background:#fff;border:2px solid #0284c7"></i>MD validated (8 plots)</span>';
+            var sizeLabel = {dsasa:'dSASA_int', dg:'|dG| affinity', plddt:'pLDDT', uniform:'uniform'}[sizeMode];
+            html += '<span class="sub" style="margin-left:auto;">Bubble diameter &propto; ' + sizeLabel + '</span>';
+            leg.innerHTML = html;
+        }
+
+        window.setBubColor = function(mode, el){
+            colorMode = mode;
+            document.querySelectorAll('#bub-color-seg a').forEach(function(a){ a.classList.remove('on'); });
+            el.classList.add('on');
+            document.querySelectorAll('#bub-groups a.bub').forEach(function(b){
+                allColorCls.forEach(function(c){ b.classList.remove(c); });
+                if (mode === 'energy') {
+                    b.classList.add(b.getAttribute('data-ecls'));
+                } else if (mode === 'status') {
+                    b.classList.add(b.getAttribute('data-cls'));
+                } else if (mode === 'plddt') {
+                    var p = parseFloat(b.getAttribute('data-plddt'));
+                    if (isNaN(p)) b.classList.add('ns');
+                    else if (p >= 90) b.classList.add('plddt-vh');
+                    else if (p >= 80) b.classList.add('plddt-hi');
+                    else if (p >= 70) b.classList.add('plddt-lo');
+                    else b.classList.add('plddt-vl');
+                } else if (mode === 'pae') {
+                    var pae = parseFloat(b.getAttribute('data-pae'));
+                    if (isNaN(pae)) b.classList.add('ns');
+                    else if (pae < 6) b.classList.add('pae-vh');
+                    else if (pae < 10) b.classList.add('pae-hi');
+                    else b.classList.add('pae-lo');
+                }
+            });
+            updateLegend();
+        };
+
+        window.setBubSize = function(mode, el){
+            sizeMode = mode;
+            document.querySelectorAll('#bub-size-seg a').forEach(function(a){ a.classList.remove('on'); });
+            el.classList.add('on');
+            document.querySelectorAll('#bub-groups a.bub').forEach(function(b){
+                var px = 52;
+                if (mode === 'dsasa') px = b.getAttribute('data-s-dsasa');
+                else if (mode === 'dg') px = b.getAttribute('data-s-dg');
+                else if (mode === 'plddt') px = b.getAttribute('data-s-plddt');
+                b.style.width = px + 'px';
+                b.style.height = px + 'px';
+            });
+            updateLegend();
+        };
+
+        document.querySelectorAll('#bub-groups a.bub').forEach(function(b){
+            b.addEventListener('mouseenter', function(){
+                var dg = b.getAttribute('data-dg');
+                var pae = b.getAttribute('data-pae');
+                var plddt = b.getAttribute('data-plddt');
+                var dsasa = b.getAttribute('data-dsasa');
+                var hb = b.getAttribute('data-hb');
+                var len = b.getAttribute('data-len');
+                var md = b.getAttribute('data-md') === '1';
+                tip.innerHTML = '<div class="t-id">' + b.getAttribute('data-id') + '</div>'
+                    + '<div class="t-sp">' + b.getAttribute('data-sp') + ' · ' + b.getAttribute('data-pid') + '</div>'
+                    + '<div class="t-row"><span>Specificity</span><b>' + b.getAttribute('data-spec') + '</b></div>'
+                    + '<div class="t-row"><span>dG_separated</span><b>' + (dg === 'n/a' ? 'n/a' : dg + ' REU') + '</b></div>'
+                    + (pae ? '<div class="t-row"><span>Interface PAE</span><b>' + pae + '</b></div>' : '')
+                    + (plddt ? '<div class="t-row"><span>Binder pLDDT</span><b>' + plddt + '</b></div>' : '')
+                    + (dsasa ? '<div class="t-row"><span>dSASA_int</span><b>' + dsasa + ' Å²</b></div>' : '')
+                    + (hb ? '<div class="t-row"><span>H-bonds</span><b>' + hb + '</b></div>' : '')
+                    + (len ? '<div class="t-row"><span>Length</span><b>' + len + ' aa</b></div>' : '')
+                    + (md ? '<div class="t-row"><span>MD Validation</span><b style="color:#5eead4">8 plots available</b></div>' : '');
+                tip.style.display = 'block';
+            });
+            b.addEventListener('mousemove', function(e){
+                tip.style.left = (e.clientX + 14) + 'px';
+                tip.style.top = (e.clientY - 14) + 'px';
+            });
+            b.addEventListener('mouseleave', function(){
+                tip.style.display = 'none';
+            });
+        });
+
+        updateLegend();
+    })();
+    </script>
+    {% else %}
+    <div class="empty-state">No binder matches this filter.</div>
+    {% endif %}
+</div>
+
+{% else %}
 <div class="card">
     {% if binders %}
-    <table>
-        <thead><tr>
-            <th>Binder ID</th><th>Species</th><th>Sequence</th><th>Length</th>
-            <th>Interface Energy dG</th><th>Interface Area dSASA</th><th>Binder pLDDT</th><th>Structure File</th>
-        </tr></thead>
-        <tbody>
-            {% for b in binders %}
-            <tr>
-                <td><a href="/binders/{{ b.Binder_ID }}"><strong>{{ b.Binder_ID }}</strong></a></td>
-                <td><em>{{ b.Scientific_Name }}</em><br><small>{{ b.Chinese_Name }} ({{ b.Species_ID }})</small></td>
-                <td style="font-family:monospace; font-size:.8rem;max-width:230px;word-break:break-all;">{{ b.Binder_Sequence }}</td>
-                <td>{{ b.Length or '-' }}</td>
-                <td>
-                    {% if b.Raw_Score is not none %}
-                    <span class="badge {% if b.Raw_Score < -6 %}badge-green{% elif b.Raw_Score < -4 %}badge-blue{% else %}badge-orange{% endif %}">{{ "%.2f"|format(b.Raw_Score) }}</span>
-                    {% else %}<small style="color:#e67e22;">To be added</small>{% endif %}
-                </td>
-                <td>{% if b.dSASA_int is not none %}{{ "%.0f"|format(b.dSASA_int) }}{% else %}-{% endif %}</td>
-                <td>{% if b.pLDDT_binder is not none %}{{ "%.1f"|format(b.pLDDT_binder) }}{% else %}-{% endif %}</td>
-                <td style="font-size:.78rem;">{{ b.Structure_File or '-' }}</td>
-            </tr>
-            {% endfor %}
-        </tbody>
-    </table>
-    {% else %}<div class="empty-state"><p>No Binder data</p></div>{% endif %}
+    <div class="table-wrap">
+        <table class="sortable">
+            <thead><tr>
+                <th>Binder</th><th>Species</th><th>Target</th><th>Sequence</th>
+                <th class="num">Len</th><th class="num">dG (REU)</th>
+                <th class="num">pLDDT</th><th class="num">PAE</th>
+                <th class="num">dSASA (Å²)</th><th class="num">H-bonds</th>
+                <th class="nosort">MD</th><th>Status</th>
+            </tr></thead>
+            <tbody>
+                {% for b in binders %}
+                <tr>
+                    <td><a href="/binders/{{ b.Binder_ID }}" class="mono"><strong>{{ b.Binder_ID }}</strong></a></td>
+                    <td><a href="/species/{{ b.Species_ID }}" style="color:inherit;"><em>{{ b.Scientific_Name }}</em></a><br><span class="sub">{{ b.Chinese_Name }}</span></td>
+                    <td><a href="/proteins/{{ b.Protein_ID }}" class="mono small">{{ b.Protein_ID }}</a></td>
+                    <td class="mono small" style="max-width:210px;word-break:break-all;">
+                        <span>{{ b.Binder_Sequence }}</span>
+                    </td>
+                    <td class="num">{{ b.Length or '–' }}</td>
+                    <td class="num" data-sort="{{ b.Raw_Score if b.Raw_Score is not none else '' }}">
+                        {% if b.Raw_Score is not none %}
+                        <span class="badge {% if b.Qualified %}badge-green{% else %}badge-red{% endif %}">{{ "%.2f"|format(b.Raw_Score) }}</span>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                    <td class="num" data-sort="{{ b.pLDDT_binder if b.pLDDT_binder is not none else '' }}">
+                        {% if b.pLDDT_binder is not none %}
+                        <span class="badge {% if b.pLDDT_binder >= 90 %}badge-blue{% elif b.pLDDT_binder >= 70 %}badge-teal{% else %}badge-orange{% endif %}">{{ "%.1f"|format(b.pLDDT_binder) }}</span>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                    <td class="num">{{ "%.2f"|format(b.PAE_interaction) if b.PAE_interaction is not none else '–' }}</td>
+                    <td class="num">{% if b.dSASA_int is not none %}{{ "%.0f"|format(b.dSASA_int) }}{% else %}–{% endif %}</td>
+                    <td class="num">{{ b.hbonds_int if b.hbonds_int is not none else '–' }}</td>
+                    <td>
+                        {% if b.Binder_ID in md_ids %}
+                        <a href="/md/{{ b.Species_ID }}/{{ b.Binder_ID }}" class="badge badge-md">8 plots</a>
+                        {% else %}<span class="sub">–</span>{% endif %}
+                    </td>
+                    <td>
+                        {% if b.Qualified %}<span class="badge badge-green">pass</span>
+                        {% elif b.Raw_Score is none %}<span class="badge badge-orange">not scored</span>
+                        {% else %}<span class="badge badge-orange">failed</span>{% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">No binder matches this filter.</div>
+    {% endif %}
 </div>
+{% endif %}
 {% endblock %}
